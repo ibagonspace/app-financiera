@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ArrowLeftRight, Target, Home, Settings, Plus } from "lucide-react";
+import { LayoutDashboard, ArrowLeftRight, CreditCard, Home, Settings, Plus } from "lucide-react";
 import { SECCIONES } from "./secciones";
 
 
@@ -47,7 +47,7 @@ export function BarraInferior() {
       <Link href="/movimientos/nuevo" aria-label="Registrar movimiento" className="-mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-ahorro text-white shadow-lg">
         <Plus size={26} />
       </Link>
-      {item("/metas", "Metas", Target)}
+      {item("/deudas", "Deudas", CreditCard)}
       {item("/mas", "Más", Settings)}
     </nav>
   );
