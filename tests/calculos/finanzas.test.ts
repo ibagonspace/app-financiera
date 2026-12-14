@@ -112,7 +112,7 @@ describe("simulador de independencia", () => {
     expect(r.capacidadAhorroMensual).toBe(M(2_000_000));
     expect(r.mesesEstimados).toBe(7);
     expect(r.fechaEstimada).toBe("2027-07-14");
-    expect(r.ahorroMensualNecesario).toBe(Math.ceil(M(14_000_000) / 12));
+    expect(r.ahorroMensualNecesario).toBe(M(1_166_667)); // redondeado al peso hacia arriba
     expect(r.objetivoAlcanzable).toBe(true);
     expect(r.gastosMensualesDespues).toBe(M(3_150_000));
     expect(r.balanceMensualDespues).toBe(M(6_000_000 - 3_150_000 - 600_000));
@@ -168,5 +168,20 @@ describe("simulador de independencia", () => {
     const e = base();
     e.personas[0].aportePct = 70;
     expect(() => simularIndependencia(e)).toThrow(/100/);
+  });
+});
+
+import { fechaOcurrencia, ocurrencias, montoMensual } from "@/lib/finanzas";
+describe("recurrentes", () => {
+  it("fin de mes no deriva", () => {
+    expect([0, 1, 2, 3, 4].map((k) => fechaOcurrencia("2026-10-31", "mensual", k)))
+      .toEqual(["2026-10-31", "2026-11-30", "2026-12-31", "2027-01-31", "2027-02-28"]);
+  });
+  it("quincenal y rango", () => {
+    expect(ocurrencias("2026-12-01", "quincenal", "2026-12-10", "2027-01-10")).toEqual(["2026-12-15", "2026-12-29"]);
+  });
+  it("equivalente mensual", () => {
+    expect(montoMensual(1200, "anual")).toBe(100);
+    expect(montoMensual(100, "quincenal")).toBe(217);
   });
 });

@@ -20,9 +20,9 @@ export async function crearUsuario(email: string, nombre: string) {
   return { id: data.user!.id, c };
 }
 
-export function ok<T>(r: { data: T; error: unknown }): T {
+export function ok<T>(r: { data: T; error: unknown }): NonNullable<T> {
   if (r.error) throw r.error;
-  return r.data;
+  return r.data as NonNullable<T>;
 }
 
 export type Cliente = SupabaseClient;

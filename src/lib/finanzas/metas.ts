@@ -32,7 +32,8 @@ export function progresoMeta(
   let aporteMensual: Centavos | null = null;
   let aportePorPersona: { user_id: string; mensual: Centavos }[] = [];
   if (meses !== null) {
-    aporteMensual = meses === 0 ? pendiente : Math.ceil(pendiente / meses);
+    // Redondeado hacia arriba al peso entero.
+    aporteMensual = meses === 0 ? pendiente : Math.ceil(pendiente / meses / 100) * 100;
     if (participantes.length > 0 && aporteMensual > 0) {
       const partes = repartir(aporteMensual, participantes.map((p) => p.porcentaje));
       aportePorPersona = participantes.map((p, i) => ({ user_id: p.user_id, mensual: partes[i] }));

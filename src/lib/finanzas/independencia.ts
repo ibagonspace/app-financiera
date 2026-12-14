@@ -139,7 +139,7 @@ export function simularIndependencia(e: EntradaPlan): ResultadoPlan {
 
   const mesesHastaObjetivo = e.fechaObjetivo ? mesesRestantes(e.hoy, e.fechaObjetivo) : null;
   const ahorroMensualNecesario =
-    mesesHastaObjetivo === null ? null : mesesHastaObjetivo === 0 ? pendiente : Math.ceil(pendiente / mesesHastaObjetivo);
+    mesesHastaObjetivo === null ? null : mesesHastaObjetivo === 0 ? pendiente : Math.ceil(pendiente / mesesHastaObjetivo / 100) * 100;
   const objetivoAlcanzable = ahorroMensualNecesario === null ? null : ahorroMensualNecesario <= capacidadAhorroMensual;
 
   const pesos = e.personas.map((p) => p.aportePct);
@@ -164,7 +164,8 @@ export function simularIndependencia(e: EntradaPlan): ResultadoPlan {
   }));
 
   // ---- Indicador de preparación ----
-  const capitalCubierto = capitalInicial === 0 ? 1 : Math.min(ahorroDisponible / capitalInicial, 1);
+  const sinGastosIniciales = capitalInicial === 0;
+  const capitalCubierto = sinGastosIniciales ? 0 : Math.min(ahorroDisponible / capitalInicial, 1);
   const sobranteParaFondo = Math.max(ahorroDisponible - capitalInicial, 0);
   const fondoCubierto = fondoEmergencia === 0 ? 1 : Math.min(sobranteParaFondo / fondoEmergencia, 1);
   const pctDeuda = ingresosMensuales > 0 ? (cuotas / ingresosMensuales) * 100 : 100;
@@ -175,11 +176,11 @@ export function simularIndependencia(e: EntradaPlan): ResultadoPlan {
   const pct = (x: number) => `${Math.round(x * 100)} %`;
   const componentes: ComponentePreparacion[] = [
     { clave: "capital", nombre: "Capital inicial reunido", maximo: 30, puntos: 30 * capitalCubierto,
-      explicacion: `Tienen ${pct(capitalCubierto)} de los gastos iniciales.` },
+      explicacion: sinGastosIniciales ? "Aún no han registrado los gastos iniciales del plan." : `Tienen ${pct(capitalCubierto)} de los gastos iniciales.` },
     { clave: "fondo", nombre: "Fondo de emergencia", maximo: 25, puntos: 25 * fondoCubierto,
       explicacion: `Después de pagar la mudanza, el ahorro cubre ${pct(fondoCubierto)} del fondo de ${s.mesesFondoEmergencia} meses.` },
     { clave: "margen", nombre: "Margen después de mudarse", maximo: 20, puntos: 20 * lineal(margenPct ?? -100, 0, 20),
-      explicacion: margenPct === null ? "Sin ingresos registrados." : `Les quedaría ${margenPct} % de los ingresos cada mes (ideal: 20 % o más).` },
+      explicacion: margenPct === null ? "Sin ingresos registrados." : `Les quedaría ${String(margenPct).replace(".", ",")} % de los ingresos cada mes (ideal: 20 % o más).` },
     { clave: "deuda", nombre: "Deudas", maximo: 10, puntos: 10 * (1 - lineal(pctDeuda, 10, 40)),
       explicacion: `Las cuotas de deudas son ${Math.round(pctDeuda)} % de los ingresos (ideal: 10 % o menos).` },
     { clave: "estabilidad", nombre: "Estabilidad de ingresos", maximo: 15, puntos: 15 * fijo,
@@ -188,7 +189,8 @@ export function simularIndependencia(e: EntradaPlan): ResultadoPlan {
   const puntaje = Math.round(componentes.reduce((a, c) => a + c.puntos, 0));
 
   const bloqueos: string[] = [];
-  if (capitalCubierto < 1) bloqueos.push("Todavía no tienen el dinero de los gastos iniciales.");
+  if (sinGastosIniciales) bloqueos.push("Falta registrar los gastos iniciales (depósito, mudanza, muebles…).");
+  else if (capitalCubierto < 1) bloqueos.push("Todavía no tienen el dinero de los gastos iniciales.");
   if (fondoCubierto < 1) bloqueos.push("El fondo de emergencia no está completo.");
   if (balanceMensualDespues < 0) bloqueos.push("Después de mudarse gastarían más de lo que ganan.");
   const estado = bloqueos.length === 0 && puntaje >= 80 ? "listos" : puntaje >= 60 ? "casi" : "todavia_no";
