@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { contexto, hoyISO, rangoMes } from "@/lib/datos";
-import { movimientos } from "@/lib/consultas";
+import { deudas, movimientos } from "@/lib/consultas";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { Simulador, type DatosSimulador } from "@/components/Simulador";
 import { Titulo, Vacio } from "@/components/ui";
@@ -59,6 +59,9 @@ export default async function Independencia() {
   const misIngresos = await movimientos(ctx, { espacio: "personal", tipo: "ingreso", desde, hasta });
   const promedio = misIngresos.length ? Math.round(misIngresos.reduce((a, m) => a + m.monto, 0) / 3) : null;
 
+  // Cuotas de mis deudas personales (las del otro son privadas).
+  const misCuotas = (await deudas(ctx, "personal")).filter((d) => d.saldo_pendiente > 0).reduce((a, d) => a + d.cuota_mensual, 0);
+
   const guardadas = (plan?.supuestos?.personas ?? {}) as Record<string, Partial<DatosSimulador["personas"][number]>>;
   const pesosDefecto = ctx.miembros.map((m) => m.porcentaje_aporte);
   const datos: DatosSimulador = {
@@ -80,7 +83,7 @@ export default async function Independencia() {
         ingresoMensual: g.ingresoMensual ?? 0,
         gastosHoy: g.gastosHoy ?? 0,
         gastosPersonalesDespues: g.gastosPersonalesDespues ?? 0,
-        cuotasDeuda: g.cuotasDeuda ?? 0,
+        cuotasDeuda: g.cuotasDeuda ?? (m.user_id === ctx.userId ? misCuotas : 0),
         ahorroExtra: g.ahorroExtra ?? 0,
         ingresoFijoPct: g.ingresoFijoPct ?? 100,
         aportePct: g.aportePct ?? pesosDefecto[i] ?? 50,

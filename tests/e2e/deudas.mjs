@@ -1,0 +1,48 @@
+import { chromium } from "playwright";
+const B = process.env.APP_URL ?? "http://localhost:3000";
+const suf = Date.now().toString(36);
+const out = process.env.CAPTURAS ?? "capturas"; import { mkdirSync } from "node:fs"; mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ args: ["--no-sandbox"], ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}) });
+const errores = [];
+const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, locale: "es-CO" });
+const p = await ctx.newPage();
+p.on("pageerror", (e) => errores.push(e.message));
+p.on("console", (m) => { if (m.type() === "error") errores.push(m.text()); });
+await p.goto(`${B}/registro`);
+await p.fill("#nombre", "Samuel"); await p.fill("#email", `s.${suf}@prueba.local`); await p.fill("#password", "ClaveSegura123");
+await p.click("button:has-text('Crear cuenta')"); await p.waitForLoadState("networkidle");
+// cuenta con saldo
+await p.goto(`${B}/mi-dinero`);
+await p.fill("input[name=nombre][placeholder^='Nombre']", "Bancolombia");
+await p.fill("input[name=saldo_inicial]", "2.000.000");
+await p.click("button:has-text('Agregar cuenta')"); await p.waitForURL(/ok=cuenta/);
+await p.goto(`${B}/deudas`);
+await p.screenshot({ path: `${out}/deudas-vacio.png`, fullPage: true });
+const nueva = async (n, saldo, tasa, cuota, dia) => {
+  await p.fill("input[name=nombre][placeholder='Tarjeta de crédito']", n);
+  await p.fill("input[name=saldo]", saldo); await p.fill("input[name=tasa]", tasa); await p.fill("input[name=cuota]", cuota);
+  if (dia) await p.fill("input[name=dia_pago]", dia);
+  await p.click("button:has-text('Registrar deuda')"); await p.waitForURL(/ok=deuda/);
+};
+await nueva("Tarjeta Visa", "2.000.000", "28,5", "250.000", "15");
+await nueva("Celular", "600.000", "0", "100.000", "5");
+console.log("deudas creadas");
+// pagar la tarjeta con lo sugerido
+const tarjeta = p.locator("article", { hasText: "Tarjeta Visa" });
+console.log("sugerido:", await tarjeta.locator("input[name=monto]").inputValue(), "interés:", await tarjeta.locator("input[name=interes]").inputValue());
+await tarjeta.locator("select[name=cuenta]").selectOption({ label: "Bancolombia" });
+await tarjeta.locator("button:has-text('Registrar pago')").click();
+await p.waitForURL(/ok=pago/);
+console.log((await p.locator("article", { hasText: "Tarjeta Visa" }).innerText()).replace(/\n+/g, " | ").slice(0, 400));
+await p.goto(`${B}/deudas?extra=200.000`);
+console.log((await p.locator("table").innerText()).replace(/\n+/g, " | "));
+await p.screenshot({ path: `${out}/deudas.png`, fullPage: true });
+await p.goto(`${B}/`);
+console.log((await p.locator("section").first().innerText()).replace(/\n+/g, " | "));
+console.log("proximos:", (await p.locator("text=Próximos pagos").locator("..").locator("..").innerText()).replace(/\n+/g, " | "));
+await p.goto(`${B}/movimientos`);
+console.log("mov:", (await p.locator("main").innerText()).includes("Pago Tarjeta Visa"));
+const m = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "es-CO", storageState: await ctx.storageState() });
+const pm = await m.newPage(); await pm.goto(`${B}/deudas`); await pm.screenshot({ path: `${out}/deudas-movil.png`, fullPage: true });
+console.log("errores:", errores);
+await browser.close();

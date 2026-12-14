@@ -3,3 +3,4 @@ export * from "./flujo";
 export * from "./metas";
 export * from "./independencia";
 export * from "./recurrentes";
+export * from "./deudas";

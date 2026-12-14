@@ -133,3 +133,39 @@ export async function reglasRecurrentes(ctx: Contexto, espacio: Espacio = ctx.es
   if (error) throw error;
   return data ?? [];
 }
+
+export interface FilaDeuda {
+  id: string;
+  nombre: string;
+  acreedor: string;
+  saldo_inicial: number;
+  tasa_ea: number;
+  cuota_mensual: number;
+  dia_pago: number | null;
+  fecha_inicio: string;
+  plazo_meses: number | null;
+  fecha_vencimiento: string | null;
+  responsable: string;
+  notas: string | null;
+  archivada: boolean;
+  owner_user_id: string | null;
+  household_id: string | null;
+  capital_pagado: number;
+  intereses_pagados: number;
+  saldo_pendiente: number;
+  ultimo_pago: string | null;
+  numero_pagos: number;
+}
+
+/** Deudas activas visibles (personales mías y compartidas), o solo de un espacio. */
+export async function deudas(ctx: Contexto, espacio?: Espacio): Promise<FilaDeuda[]> {
+  const sb = await supabaseServidor();
+  let q = sb.from("v_deudas").select("*").eq("archivada", false);
+  if (espacio) {
+    const a = ambito(ctx, espacio);
+    q = q.eq(a.columna, a.valor);
+  }
+  const { data, error } = await q.order("creado_en");
+  if (error) throw error;
+  return ((data ?? []) as FilaDeuda[]).map((d) => ({ ...d, tasa_ea: Number(d.tasa_ea) }));
+}

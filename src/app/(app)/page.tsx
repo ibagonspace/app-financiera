@@ -2,9 +2,9 @@ import Link from "next/link";
 import { CalendarClock, Home } from "lucide-react";
 import { contexto, fechaCorta, hoyISO, nombreMes, rangoMes } from "@/lib/datos";
 import {
-  categorias, cuentas, metas, misAportes, movimientos, ponerAlDiaRecurrentes, reglasRecurrentes, repartos,
+  categorias, cuentas, deudas, metas, misAportes, movimientos, ponerAlDiaRecurrentes, reglasRecurrentes, repartos,
 } from "@/lib/consultas";
-import { capacidadDeAhorro, ocurrencias, progresoMeta, sumar, tasaDeAhorro, type Frecuencia } from "@/lib/finanzas";
+import { capacidadDeAhorro, ocurrencias, progresoMeta, proximoPago, sumar, tasaDeAhorro, type Frecuencia } from "@/lib/finanzas";
 import { Cifra, Indicador, Progreso, Titulo, Vacio } from "@/components/ui";
 import { DistribucionGastos, IngresosVsGastos } from "@/components/Graficos";
 
@@ -27,13 +27,17 @@ export default async function Inicio() {
   const { desde, hasta } = rangoMes(hoy);
   const inicioSerie = mesAnterior(hoy, 5);
 
-  const [ctas, movs, cats, ms, reglas] = await Promise.all([
+  const [ctas, movs, cats, ms, reglas, dds] = await Promise.all([
     cuentas(ctx),
     movimientos(ctx, { desde: inicioSerie, hasta }),
     categorias(ctx),
     metas(ctx, ctx.espacio),
     reglasRecurrentes(ctx),
+    deudas(ctx, ctx.espacio),
   ]);
+  const deudasVivas = dds.filter((d) => d.saldo_pendiente > 0);
+  const totalDeuda = sumar(deudasVivas.map((d) => d.saldo_pendiente));
+  const cuotasDeuda = sumar(deudasVivas.map((d) => d.cuota_mensual));
 
   const activas = ctas.filter((c) => !c.archivada);
   const disponible = sumar(activas.filter((c) => !["meta", "ahorro"].includes(c.tipo)).map((c) => c.saldo));
@@ -68,6 +72,9 @@ export default async function Inicio() {
     .filter((r) => r.tipo === "gasto")
     .flatMap((r) => ocurrencias(r.fecha_inicio, r.frecuencia as Frecuencia, sumarDias(hoy, 1), limite, r.fecha_fin)
       .map((f) => ({ fecha: f, descripcion: r.descripcion as string, monto: r.monto as number })))
+    .concat(deudasVivas.filter((d) => d.dia_pago && d.cuota_mensual > 0).map((d) => ({
+      fecha: proximoPago(sumarDias(hoy, 1), d.dia_pago!), descripcion: `Cuota ${d.nombre}`, monto: Math.min(d.cuota_mensual, d.saldo_pendiente),
+    })).filter((p) => p.fecha <= limite))
     .sort((a, b) => a.fecha.localeCompare(b.fecha))
     .slice(0, 6);
 
@@ -108,6 +115,10 @@ export default async function Inicio() {
           nota={tasa === null ? "Sin ingresos registrados" : `Ahorro: ${String(tasa).replace(".", ",")} % de los ingresos`}
         />
         <Indicador titulo={compartido ? "Ahorro conjunto" : "Ahorros"} valor={ahorros} tono="ahorro" nota="Cuentas de ahorro y metas" />
+        <Indicador
+          titulo="Deudas pendientes" valor={totalDeuda} tono={totalDeuda > 0 ? "malo" : "neutro"}
+          nota={totalDeuda > 0 ? <>Cuotas: <Cifra c={cuotasDeuda} />/mes · <Link className="font-semibold text-marino" href="/deudas">ver</Link></> : "Sin deudas registradas"}
+        />
         {!compartido && ctx.hogar && <Indicador titulo="Aporté a lo compartido" valor={aportadoAlHogar} nota="Traspasos este mes" />}
       </section>
 

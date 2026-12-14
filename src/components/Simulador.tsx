@@ -148,7 +148,7 @@ export function Simulador(d: DatosSimulador) {
                 ayuda={p.ingresoReal !== null ? `Promedio registrado (3 meses): ${formatear(p.ingresoReal)}` : undefined} />
               <CampoDinero etiqueta="Gastos mensuales hoy" valor={p.gastosHoy} onCambio={(c) => cambiarPersona(i, { gastosHoy: c })} ayuda="Lo que gasta hoy cada mes" />
               <CampoDinero etiqueta="Gastos personales después" valor={p.gastosPersonalesDespues} onCambio={(c) => cambiarPersona(i, { gastosPersonalesDespues: c })} ayuda="Aparte de los del hogar" />
-              <CampoDinero etiqueta="Cuotas de deudas al mes" valor={p.cuotasDeuda} onCambio={(c) => cambiarPersona(i, { cuotasDeuda: c })} />
+              <CampoDinero etiqueta="Cuotas de deudas personales al mes" valor={p.cuotasDeuda} onCambio={(c) => cambiarPersona(i, { cuotasDeuda: c })} />
               <CampoDinero etiqueta="Ahorro fuera de la app" valor={p.ahorroExtra} onCambio={(c) => cambiarPersona(i, { ahorroExtra: c })}
                 ayuda={`En la meta de independencia ya aportó ${formatear(p.ahorroEnMeta)}`} />
               <label>

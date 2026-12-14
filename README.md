@@ -5,6 +5,7 @@ App web para que dos personas manejen sus finanzas personales por separado, su d
 - **Mi dinero**: cuentas, ingresos, gastos, flujo de caja y metas personales (privado).
 - **Dinero compartido**: gastos comunes con reparto entre los dos, aportes de cada uno y fondo común.
 - **Nuestras metas e Independencia**: metas con aportes distintos por persona y simulador con escenarios e indicador de preparación.
+- **Deudas**: personales o compartidas, con tasa E.A., cuota, historial de pagos (capital e intereses), proyección de pago y estrategias avalancha / bola de nieve.
 
 Arquitectura: Next.js 16 + TypeScript, Supabase (PostgreSQL, Auth, Row Level Security). Montos en centavos enteros (`BIGINT`). La privacidad la aplica la base de datos (ver `supabase/migrations`).
 
@@ -26,6 +27,7 @@ npm test          # cálculos financieros (sin base de datos)
 # privacidad y saldos contra la base local:
 SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_ANON_KEY=... SUPABASE_SERVICE_ROLE_KEY=... npm run test:db
 npm run test:e2e  # flujo completo en navegador (con la app corriendo)
+node tests/e2e/deudas.mjs  # flujo de deudas en navegador
 ```
 
 ## Publicar (Supabase + Vercel, planes gratuitos)
@@ -41,4 +43,7 @@ npm run test:e2e  # flujo completo en navegador (con la app corriendo)
 - Un gasto compartido y su reparto se guardan juntos con la función `guardar_movimiento`; la base rechaza repartos que no sumen el monto.
 - Solo el dueño de una cuenta personal puede mover dinero de ella, incluso hacia lo compartido.
 - Aportar a una meta es un traspaso: no cuenta como ingreso ni gasto.
-- Presupuestos, deudas, informes y alertas llegan en la fase 3.
+- Pagar una deuda es un gasto real (categoría Deudas) más un registro de capital e intereses, guardados juntos con `registrar_pago_deuda`. Borrar ese gasto borra el pago y devuelve el saldo de la deuda.
+- Tasas en efectivo anual (E.A.), como las informan los bancos en Colombia; los intereses de cada mes se redondean al peso.
+- Producción: https://app-financiera-flame.vercel.app. Las migraciones se aplicaron con el editor SQL de Supabase, en orden.
+- Presupuestos, informes y alertas llegan en la fase 3.

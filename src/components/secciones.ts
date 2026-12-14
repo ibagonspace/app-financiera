@@ -10,7 +10,7 @@ export const SECCIONES = [
   { href: "/metas", texto: "Metas de ahorro", icono: Target },
   { href: "/independencia", texto: "Independencia", icono: Home },
   { href: null, texto: "Presupuestos", icono: PiggyBank },
-  { href: null, texto: "Deudas", icono: CreditCard },
+  { href: "/deudas", texto: "Deudas", icono: CreditCard },
   { href: null, texto: "Informes", icono: BarChart3 },
   { href: "/configuracion", texto: "Configuración", icono: Settings },
 ] as const;
