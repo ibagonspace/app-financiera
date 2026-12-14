@@ -155,6 +155,11 @@ export interface FilaDeuda {
   saldo_pendiente: number;
   ultimo_pago: string | null;
   numero_pagos: number;
+  /** Tarjeta de crédito: su cuenta (tipo tarjeta), el cupo y lo que queda disponible. */
+  account_id: string | null;
+  cupo: number | null;
+  es_tarjeta: boolean;
+  cupo_disponible: number | null;
 }
 
 /** Deudas activas visibles (personales mías y compartidas), o solo de un espacio. */

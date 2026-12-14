@@ -1,13 +1,13 @@
 import { AlertTriangle } from "lucide-react";
 import { contexto, fechaCorta, hoyISO } from "@/lib/datos";
-import { cuentas, deudas } from "@/lib/consultas";
+import { categorias, cuentas, deudas } from "@/lib/consultas";
 import {
   aCentavos, interesDelMes, planDePago, proximoPago, proyectarDeuda, sumar, sumarMeses, tasaMensual,
   type DeudaPlan, type PlanDeudas,
 } from "@/lib/finanzas";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { Aviso, Cifra, Indicador, Progreso, Titulo, Vacio } from "@/components/ui";
-import { archivarDeuda, crearDeuda, pagarDeuda } from "./acciones";
+import { archivarDeuda, cargarInteresTarjeta, comprarConTarjeta, crearDeuda, pagarDeuda, pagarTarjeta } from "./acciones";
 
 const pct = (x: number, dec = 1) => x.toFixed(dec).replace(".", ",");
 const enMeses = (n: number) => {
@@ -22,10 +22,12 @@ export default async function Deudas({ searchParams }: PageProps<"/deudas">) {
   const ctx = await contexto();
   const hoy = hoyISO();
   const sb = await supabaseServidor();
-  const [todas, mias, comunes] = await Promise.all([
+  const [todas, mias, comunes, catsMias, catsComunes] = await Promise.all([
     deudas(ctx),
     cuentas(ctx, "personal"),
     ctx.hogar ? cuentas(ctx, "compartido") : Promise.resolve([]),
+    categorias(ctx, "personal"),
+    ctx.hogar ? categorias(ctx, "compartido") : Promise.resolve([]),
   ]);
   const ids = todas.map((d) => d.id);
   const { data: pagos } = ids.length
@@ -35,8 +37,14 @@ export default async function Deudas({ searchParams }: PageProps<"/deudas">) {
 
   const nombre = new Map(ctx.miembros.map((m) => [m.user_id, m.nombre]));
   nombre.set(ctx.userId, ctx.nombre);
-  const pagables = (compartida: boolean) =>
-    (compartida ? comunes : mias).filter((c) => c.tipo !== "meta" && !c.archivada);
+  // De dónde puede salir un pago: cuentas con plata (no metas ni tarjetas).
+  // En una deuda compartida también vale la cuenta personal de quien paga.
+  // Un pago de deuda es un gasto: en compartidas, solo desde cuentas compartidas.
+  // Un pago de tarjeta es un traspaso: en compartidas vale también la cuenta personal de quien paga.
+  const conPlata = (c: { tipo: string; archivada: boolean }) => !["meta", "tarjeta"].includes(c.tipo) && !c.archivada;
+  const pagables = (compartida: boolean, tarjeta = false) =>
+    (compartida ? (tarjeta ? [...comunes, ...mias] : comunes) : mias).filter(conPlata);
+  const gastosDe = (compartida: boolean) => (compartida ? catsComunes : catsMias).filter((c) => c.tipo === "gasto");
 
   const vivas = todas.filter((d) => d.saldo_pendiente > 0);
   const totalPendiente = sumar(vivas.map((d) => d.saldo_pendiente));
@@ -54,12 +62,18 @@ export default async function Deudas({ searchParams }: PageProps<"/deudas">) {
     <div className="space-y-5">
       <Titulo>Deudas</Titulo>
       {sp.error && <Aviso>{String(sp.error)}</Aviso>}
-      {sp.ok && <Aviso tipo="ok">{sp.ok === "pago" ? "Pago registrado: quedó como gasto y bajó el saldo de la deuda." : "Deuda registrada."}</Aviso>}
+      {sp.ok && <Aviso tipo="ok">{({
+        pago: "Pago registrado: quedó como gasto y bajó el saldo de la deuda.",
+        pago_tarjeta: "Pago de tarjeta registrado: la plata pasó de tu cuenta a la tarjeta y bajó la deuda. No cuenta como gasto nuevo.",
+        compra: "Compra registrada: cuenta como gasto del mes y subió la deuda de la tarjeta.",
+        cargo: "Cargo registrado: quedó como gasto en Deudas y subió la deuda de la tarjeta.",
+        tarjeta: "Tarjeta creada. Registra cada compra con ella y, al pagar, usa \"Pagar tarjeta\".",
+      } as Record<string, string>)[String(sp.ok)] ?? "Deuda registrada."}</Aviso>}
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Indicador titulo="Total pendiente" valor={totalPendiente} tono={totalPendiente > 0 ? "malo" : "neutro"} nota={ctx.hogar ? "Tuyas y compartidas" : undefined} />
         <Indicador titulo="Cuotas al mes" valor={totalCuotas} nota="Se restan de la capacidad de ahorro" />
-        <Indicador titulo="Intereses ya pagados" valor={interesesPagados} />
+        <Indicador titulo="Intereses pagados" valor={interesesPagados} nota="Incluye los cobrados por tarjetas" />
         <div className="tarjeta">
           <p className="text-xs font-medium uppercase tracking-wide text-suave">Libres de deudas</p>
           <p className="mt-1 text-xl font-semibold sm:text-2xl">
@@ -78,19 +92,22 @@ export default async function Deudas({ searchParams }: PageProps<"/deudas">) {
           const compartida = !!d.household_id;
           const proy = proyectarDeuda(d.saldo_pendiente, d.tasa_ea, d.cuota_mensual, hoy);
           const pagada = d.saldo_pendiente === 0;
+          const tarjeta = d.es_tarjeta;
+          const usoCupo = d.cupo ? (d.saldo_pendiente / d.cupo) * 100 : 0;
+          const cats = gastosDe(compartida);
           const avance = d.saldo_inicial > 0 ? (d.capital_pagado / d.saldo_inicial) * 100 : 0;
           const interesSugerido = Math.min(interesDelMes(d.saldo_pendiente, d.tasa_ea), d.cuota_mensual || Infinity);
           const montoSugerido = Math.min(d.cuota_mensual || d.saldo_pendiente, d.saldo_pendiente + interesSugerido);
           const hist = (pagos ?? []).filter((p) => p.debt_id === d.id).slice(0, 6);
           const proxima = d.dia_pago ? proximoPago(hoy, d.dia_pago) : null;
-          const ctasPago = pagables(compartida);
+          const ctasPago = pagables(compartida, d.es_tarjeta);
           const tarde = d.fecha_vencimiento && proy.fechaFin && proy.fechaFin > d.fecha_vencimiento;
           return (
             <article key={d.id} className="tarjeta space-y-3">
               <header className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-suave">
-                    {compartida ? `Compartida · responsable: ${nombre.get(d.responsable) ?? "—"}` : "Personal"}
+                    {tarjeta ? "Tarjeta de crédito · " : ""}{compartida ? `${tarjeta ? "compartida" : "Compartida"} · responsable: ${nombre.get(d.responsable) ?? "—"}` : tarjeta ? "personal" : "Personal"}
                   </p>
                   <h2 className="text-lg font-semibold">{d.nombre}</h2>
                   {d.acreedor && <p className="text-sm text-suave">{d.acreedor}</p>}
@@ -98,20 +115,30 @@ export default async function Deudas({ searchParams }: PageProps<"/deudas">) {
                 <form action={archivarDeuda}><input type="hidden" name="id" value={d.id} /><button className="boton-peligro">Archivar</button></form>
               </header>
 
-              <div>
-                <div className="mb-1 flex justify-between text-sm">
-                  <span>Debe <Cifra c={d.saldo_pendiente} className="font-semibold" /> de <Cifra c={d.saldo_inicial} /></span>
-                  <span className="font-semibold">{pct(avance, 0)} % pagado</span>
+              {tarjeta ? (
+                <div>
+                  <div className="mb-1 flex justify-between text-sm">
+                    <span>Debe <Cifra c={d.saldo_pendiente} className="font-semibold" />{d.cupo ? <> de un cupo de <Cifra c={d.cupo} /></> : null}</span>
+                    {d.cupo_disponible !== null && <span>Disponible <Cifra c={d.cupo_disponible} className="font-semibold" /></span>}
+                  </div>
+                  {d.cupo ? <Progreso pct={usoCupo} /> : null}
                 </div>
-                <Progreso pct={avance} />
-              </div>
+              ) : (
+                <div>
+                  <div className="mb-1 flex justify-between text-sm">
+                    <span>Debe <Cifra c={d.saldo_pendiente} className="font-semibold" /> de <Cifra c={d.saldo_inicial} /></span>
+                    <span className="font-semibold">{pct(avance, 0)} % pagado</span>
+                  </div>
+                  <Progreso pct={avance} />
+                </div>
+              )}
 
               <dl className="grid grid-cols-2 gap-2 text-sm">
                 <div><dt className="text-suave">Interés</dt><dd>{d.tasa_ea > 0 ? <>{pct(d.tasa_ea, 2)} % E.A. <span className="text-suave">({pct(tasaMensual(d.tasa_ea) * 100, 2)} % mes)</span></> : "Sin intereses"}</dd></div>
-                <div><dt className="text-suave">Cuota</dt><dd><Cifra c={d.cuota_mensual} />{proxima && <span className="text-suave"> · próxima {fechaCorta(proxima)}</span>}</dd></div>
+                <div><dt className="text-suave">{tarjeta ? "Pago mínimo" : "Cuota"}</dt><dd><Cifra c={d.cuota_mensual} />{proxima && <span className="text-suave"> · próxima {fechaCorta(proxima)}</span>}</dd></div>
                 {!pagada && (
                   <div className="col-span-2">
-                    <dt className="text-suave">Proyección pagando la cuota</dt>
+                    <dt className="text-suave">{tarjeta ? "Proyección pagando ese valor, sin compras nuevas" : "Proyección pagando la cuota"}</dt>
                     <dd>
                       {proy.meses === null
                         ? <span className="flex items-center gap-1 font-semibold text-gasto"><AlertTriangle size={14} /> La cuota no alcanza a cubrir los intereses: la deuda no baja.</span>
@@ -127,24 +154,81 @@ export default async function Deudas({ searchParams }: PageProps<"/deudas">) {
                     {d.fecha_vencimiento ? `Vence: ${fechaCorta(d.fecha_vencimiento)}` : ""}
                   </div>
                 )}
-                {d.intereses_pagados > 0 && <div className="col-span-2 text-suave">Intereses pagados hasta hoy: <Cifra c={d.intereses_pagados} /></div>}
+                {d.intereses_pagados > 0 && <div className="col-span-2 text-suave">{tarjeta ? "Intereses y cargos cobrados" : "Intereses pagados"} hasta hoy: <Cifra c={d.intereses_pagados} /></div>}
               </dl>
 
               {hist.length > 0 && (
                 <details className="text-sm">
-                  <summary className="cursor-pointer text-suave">Historial de pagos ({d.numero_pagos})</summary>
+                  <summary className="cursor-pointer text-suave">{tarjeta ? "Pagos y cargos" : "Historial de pagos"} ({d.numero_pagos})</summary>
                   <ul className="mt-1 divide-y divide-borde">
                     {hist.map((p) => (
                       <li key={p.id} className="flex justify-between py-1">
                         <span>{fechaCorta(p.fecha)}{compartida ? ` · ${nombre.get(p.pagado_por) ?? ""}` : ""}</span>
-                        <span><Cifra c={p.capital + p.interes} /> <span className="text-xs text-suave">(capital <Cifra c={p.capital} /> · interés <Cifra c={p.interes} />)</span></span>
+                        {tarjeta ? (
+                          <span>{p.capital > 0 ? <>Pago <Cifra c={p.capital} /></> : <span className="text-gasto">Cargo <Cifra c={p.interes} /></span>}</span>
+                        ) : (
+                          <span><Cifra c={p.capital + p.interes} /> <span className="text-xs text-suave">(capital <Cifra c={p.capital} /> · interés <Cifra c={p.interes} />)</span></span>
+                        )}
                       </li>
                     ))}
                   </ul>
                 </details>
               )}
 
-              {pagada ? (
+              {tarjeta ? (
+                <div className="space-y-3 border-t border-borde pt-3">
+                  {cats.length > 0 && (
+                    <form action={comprarConTarjeta} className="grid grid-cols-2 gap-2">
+                      <h3 className="col-span-2 text-sm font-semibold">Registrar compra</h3>
+                      <input type="hidden" name="deuda" value={d.id} />
+                      <div><label className="etiqueta">Valor</label><input name="monto" inputMode="decimal" className="campo" placeholder="85.000" required /></div>
+                      <div><label className="etiqueta">Qué fue</label><input name="descripcion" className="campo" placeholder="Mercado" maxLength={120} required /></div>
+                      <div><label className="etiqueta">Categoría</label>
+                        <select name="categoria" className="campo" required defaultValue="">
+                          <option value="" disabled>Elige…</option>
+                          {cats.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                        </select>
+                      </div>
+                      <div><label className="etiqueta">Fecha</label><input name="fecha" type="date" defaultValue={hoy} max={hoy} className="campo" required /></div>
+                      <p className="col-span-2 text-xs text-suave">Cuenta como gasto del mes y sube la deuda de la tarjeta. También puedes registrarla en Movimientos eligiendo la cuenta &quot;{`Tarjeta ${d.nombre}`}&quot;.</p>
+                      <button className="boton-sec col-span-2">Registrar compra</button>
+                    </form>
+                  )}
+                  {pagada ? (
+                    <p className="rounded-xl bg-ahorro-claro p-3 text-sm font-semibold text-ahorro">Al día: no debes nada en esta tarjeta.</p>
+                  ) : ctasPago.length === 0 ? (
+                    <p className="text-sm text-suave">Para pagarla hace falta una cuenta con plata (banco o efectivo).</p>
+                  ) : (
+                    <form action={pagarTarjeta} className="grid grid-cols-2 gap-2 border-t border-borde pt-3">
+                      <h3 className="col-span-2 text-sm font-semibold">Pagar tarjeta</h3>
+                      <input type="hidden" name="deuda" value={d.id} />
+                      <div><label className="etiqueta">Pago</label><input name="monto" inputMode="decimal" defaultValue={sinDecimales(Math.min(d.cuota_mensual || d.saldo_pendiente, d.saldo_pendiente))} className="campo" required /></div>
+                      <div><label className="etiqueta">Sale de</label>
+                        <select name="cuenta" className="campo" required defaultValue={ctasPago[0].account_id}>
+                          {ctasPago.map((c) => <option key={c.account_id} value={c.account_id}>{c.nombre}{compartida && c.owner_user_id ? " (personal)" : ""}</option>)}
+                        </select>
+                      </div>
+                      <div className="col-span-2"><label className="etiqueta">Fecha</label><input name="fecha" type="date" defaultValue={hoy} max={hoy} className="campo" required /></div>
+                      <p className="col-span-2 text-xs text-suave">La plata pasa de tu cuenta a la tarjeta: baja la deuda y no cuenta como gasto, porque cada compra ya se contó.</p>
+                      <button className="boton col-span-2">Pagar tarjeta</button>
+                    </form>
+                  )}
+                  <details className="text-sm">
+                    <summary className="cursor-pointer text-suave">El banco cobró intereses o cuota de manejo</summary>
+                    <form action={cargarInteresTarjeta} className="mt-2 grid grid-cols-2 gap-2">
+                      <input type="hidden" name="deuda" value={d.id} />
+                      <div><label className="etiqueta">Concepto</label>
+                        <select name="concepto" className="campo" defaultValue="Intereses">
+                          <option>Intereses</option><option>Cuota de manejo</option>
+                        </select>
+                      </div>
+                      <div><label className="etiqueta">Valor (del extracto)</label><input name="monto" inputMode="decimal" className="campo" required /></div>
+                      <div className="col-span-2"><label className="etiqueta">Fecha</label><input name="fecha" type="date" defaultValue={hoy} max={hoy} className="campo" required /></div>
+                      <button className="boton-sec col-span-2">Registrar cargo</button>
+                    </form>
+                  </details>
+                </div>
+              ) : pagada ? (
                 <p className="rounded-xl bg-ahorro-claro p-3 text-sm font-semibold text-ahorro">¡Pagada! Pueden archivarla.</p>
               ) : ctasPago.length === 0 ? (
                 <p className="text-sm text-suave">Para registrar pagos hace falta una cuenta {compartida ? "compartida" : "personal"}.</p>
@@ -198,7 +282,14 @@ export default async function Deudas({ searchParams }: PageProps<"/deudas">) {
       )}
 
       <form action={crearDeuda} className="tarjeta grid gap-3 sm:grid-cols-2">
-        <h2 className="font-semibold sm:col-span-2">Nueva deuda</h2>
+        <h2 className="font-semibold sm:col-span-2">Nueva deuda o tarjeta</h2>
+        <div>
+          <label className="etiqueta">¿Qué es?</label>
+          <select name="clase" className="campo" defaultValue="deuda">
+            <option value="deuda">Crédito o préstamo</option>
+            <option value="tarjeta">Tarjeta de crédito</option>
+          </select>
+        </div>
         <div>
           <label className="etiqueta">¿De quién?</label>
           <select name="espacio" className="campo" defaultValue="personal">
@@ -208,9 +299,10 @@ export default async function Deudas({ searchParams }: PageProps<"/deudas">) {
         </div>
         <div><label className="etiqueta">Nombre</label><input name="nombre" className="campo" placeholder="Tarjeta de crédito" required /></div>
         <div><label className="etiqueta">Acreedor (opcional)</label><input name="acreedor" className="campo" placeholder="Banco, almacén, persona…" /></div>
-        <div><label className="etiqueta">Cuánto se debe hoy</label><input name="saldo" inputMode="decimal" className="campo" placeholder="2.000.000" required /></div>
+        <div><label className="etiqueta">Cuánto se debe hoy (en tarjeta, 0 si nada)</label><input name="saldo" inputMode="decimal" className="campo" placeholder="2.000.000" required /></div>
+        <div><label className="etiqueta">Cupo total (solo tarjeta, opcional)</label><input name="cupo" inputMode="decimal" className="campo" placeholder="5.000.000" /></div>
         <div><label className="etiqueta">Interés % E.A. (0 si no cobra)</label><input name="tasa" inputMode="decimal" className="campo" placeholder="28,5" /></div>
-        <div><label className="etiqueta">Cuota mensual</label><input name="cuota" inputMode="decimal" className="campo" placeholder="250.000" /></div>
+        <div><label className="etiqueta">Cuota mensual (en tarjeta, lo que planeas pagar al mes)</label><input name="cuota" inputMode="decimal" className="campo" placeholder="250.000" /></div>
         <div><label className="etiqueta">Día de pago (opcional)</label><input name="dia_pago" type="number" min={1} max={31} className="campo" placeholder="15" /></div>
         <div><label className="etiqueta">Plazo en meses (opcional)</label><input name="plazo" type="number" min={1} max={600} className="campo" placeholder="24" /></div>
         <div><label className="etiqueta">Fecha de vencimiento (opcional)</label><input name="vencimiento" type="date" className="campo" /></div>
@@ -223,7 +315,8 @@ export default async function Deudas({ searchParams }: PageProps<"/deudas">) {
           </div>
         )}
         <div className="sm:col-span-2"><label className="etiqueta">Notas (opcional)</label><input name="notas" className="campo" maxLength={300} /></div>
-        <button className="boton sm:col-span-2">Registrar deuda</button>
+        <p className="text-xs text-suave sm:col-span-2">Una tarjeta crea también su cuenta (&quot;Tarjeta …&quot;): las compras salen de ella y suben la deuda; los pagos la bajan.</p>
+        <button className="boton sm:col-span-2">Registrar</button>
       </form>
     </div>
   );

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { contexto, fechaCorta, hoyISO, nombreMes, rangoMes, type Espacio } from "@/lib/datos";
 import { cuentas, movimientos, ponerAlDiaRecurrentes, reglasRecurrentes } from "@/lib/consultas";
 import { flujoDeCaja, montoMensual, ocurrencias, sumar, type Frecuencia } from "@/lib/finanzas";
@@ -5,7 +6,7 @@ import { supabaseServidor } from "@/lib/supabase/server";
 import { archivarCuenta, crearCuenta, pausarRecurrente } from "@/app/(app)/cuentas/acciones";
 import { Aviso, Cifra, Indicador, Titulo, Vacio } from "./ui";
 
-const TIPOS: Record<string, string> = { efectivo: "Efectivo", banco: "Banco", ahorro: "Ahorro", tarjeta: "Tarjeta", meta: "Meta", otra: "Otra" };
+const TIPOS: Record<string, string> = { efectivo: "Efectivo", banco: "Banco", ahorro: "Ahorro", tarjeta: "Tarjeta de crédito", meta: "Meta", otra: "Otra" };
 const FREC: Record<string, string> = { semanal: "semanal", quincenal: "cada 14 días", mensual: "mensual", bimestral: "bimestral", trimestral: "trimestral", anual: "anual" };
 
 function mesSiguiente(iso: string, n: number) {
@@ -24,7 +25,9 @@ export async function VistaDinero({ espacio, sp }: { espacio: Espacio; sp: Recor
   const mes = rangoMes(hoy);
   const [ctas, reglas] = await Promise.all([cuentas(ctx, espacio), reglasRecurrentes(ctx, espacio)]);
   const activas = ctas.filter((c) => !c.archivada);
-  const diarias = activas.filter((c) => c.tipo !== "meta");
+  // Flujo de caja = plata real: sin metas ni tarjetas de crédito (lo de la
+  // tarjeta es deuda; su pago sí sale como traspaso enviado).
+  const diarias = activas.filter((c) => !["meta", "tarjeta"].includes(c.tipo));
 
   // Flujo de caja del mes sobre las cuentas de uso diario (incluye traspasos compartidos que tocan mis cuentas)
   const sb = await supabaseServidor();
@@ -118,7 +121,7 @@ export async function VistaDinero({ espacio, sp }: { espacio: Espacio; sp: Recor
                 <li key={c.account_id} className="flex items-center gap-2 py-2">
                   <span className="flex-1">{c.nombre} <span className="text-xs text-suave">· {TIPOS[c.tipo]}</span></span>
                   <Cifra c={c.saldo} className={`font-semibold ${c.saldo < 0 ? "text-gasto" : ""}`} />
-                  {c.tipo !== "meta" && (
+                  {!["meta", "tarjeta"].includes(c.tipo) && (
                     <form action={archivarCuenta}>
                       <input type="hidden" name="id" value={c.account_id} />
                       <input type="hidden" name="espacio" value={espacio} />
@@ -136,11 +139,11 @@ export async function VistaDinero({ espacio, sp }: { espacio: Espacio; sp: Recor
               <option value="banco">Banco</option>
               <option value="efectivo">Efectivo</option>
               <option value="ahorro">Ahorro</option>
-              <option value="tarjeta">Tarjeta</option>
               <option value="otra">Otra</option>
             </select>
             <input name="saldo_inicial" placeholder="Saldo actual" inputMode="decimal" className="campo" />
             <button className="boton-sec col-span-2">Agregar cuenta</button>
+            <p className="col-span-2 text-xs text-suave">Las tarjetas de crédito se crean en <Link href="/deudas" className="underline">Deudas</Link>, para que cada compra sume a lo que se debe.</p>
           </form>
         </div>
 

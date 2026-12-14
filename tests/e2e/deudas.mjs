@@ -22,7 +22,7 @@ const nueva = async (n, saldo, tasa, cuota, dia) => {
   await p.fill("input[name=nombre][placeholder='Tarjeta de crédito']", n);
   await p.fill("input[name=saldo]", saldo); await p.fill("input[name=tasa]", tasa); await p.fill("input[name=cuota]", cuota);
   if (dia) await p.fill("input[name=dia_pago]", dia);
-  await p.click("button:has-text('Registrar deuda')"); await p.waitForURL(/ok=deuda/);
+  await p.click("button:text-is('Registrar')"); await p.waitForURL(/ok=deuda/);
 };
 await nueva("Tarjeta Visa", "2.000.000", "28,5", "250.000", "15");
 await nueva("Celular", "600.000", "0", "100.000", "5");

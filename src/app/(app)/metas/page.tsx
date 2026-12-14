@@ -27,8 +27,8 @@ export default async function Metas({ searchParams }: PageProps<"/metas">) {
   const nombre = new Map(ctx.miembros.map((m) => [m.user_id, m.nombre]));
   nombre.set(ctx.userId, ctx.nombre);
   const origenes = (compartida: boolean) => [
-    ...mias.filter((c) => c.tipo !== "meta" && !c.archivada).map((c) => ({ id: c.account_id, n: `${c.nombre} (mía)` })),
-    ...(compartida ? comunes.filter((c) => c.tipo !== "meta" && !c.archivada).map((c) => ({ id: c.account_id, n: `${c.nombre} (compartida)` })) : []),
+    ...mias.filter((c) => !["meta", "tarjeta"].includes(c.tipo) && !c.archivada).map((c) => ({ id: c.account_id, n: `${c.nombre} (mía)` })),
+    ...(compartida ? comunes.filter((c) => !["meta", "tarjeta"].includes(c.tipo) && !c.archivada).map((c) => ({ id: c.account_id, n: `${c.nombre} (compartida)` })) : []),
   ];
 
   return (

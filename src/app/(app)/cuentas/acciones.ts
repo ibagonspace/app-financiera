@@ -9,7 +9,7 @@ import { aCentavos } from "@/lib/finanzas";
 const Cuenta = z.object({
   espacio: z.enum(["personal", "compartido"]),
   nombre: z.string().trim().min(1, "Escribe un nombre").max(80),
-  tipo: z.enum(["efectivo", "banco", "ahorro", "tarjeta", "otra"]),
+  tipo: z.enum(["efectivo", "banco", "ahorro", "otra"]),
   saldo_inicial: z.string(),
 });
 

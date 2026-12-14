@@ -40,7 +40,7 @@ export default async function Inicio() {
   const cuotasDeuda = sumar(deudasVivas.map((d) => d.cuota_mensual));
 
   const activas = ctas.filter((c) => !c.archivada);
-  const disponible = sumar(activas.filter((c) => !["meta", "ahorro"].includes(c.tipo)).map((c) => c.saldo));
+  const disponible = sumar(activas.filter((c) => !["meta", "ahorro", "tarjeta"].includes(c.tipo)).map((c) => c.saldo));
   const ahorros = sumar(activas.filter((c) => ["meta", "ahorro"].includes(c.tipo)).map((c) => c.saldo));
 
   const delMes = movs.filter((m) => m.fecha >= desde && m.fecha <= hasta);
