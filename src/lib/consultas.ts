@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { supabaseServidor } from "./supabase/server";
 import { ambito, type Contexto, type Espacio } from "./datos";
 
@@ -38,10 +39,10 @@ export interface FilaCategoria {
 }
 
 /** Genera recurrentes pendientes hasta hoy (idempotente). */
-export async function ponerAlDiaRecurrentes(hoy: string) {
+export const ponerAlDiaRecurrentes = cache(async (hoy: string) => {
   const sb = await supabaseServidor();
   await sb.rpc("generar_recurrentes", { p_hasta: hoy });
-}
+});
 
 export async function cuentas(ctx: Contexto, espacio: Espacio = ctx.espacio): Promise<FilaCuenta[]> {
   const sb = await supabaseServidor();
@@ -97,6 +98,16 @@ export async function repartos(ids: string[]) {
   const { data, error } = await sb.from("transaction_splits").select("transaction_id, user_id, monto").in("transaction_id", ids);
   if (error) throw error;
   return data ?? [];
+}
+
+/** Repartos de los gastos compartidos de un rango de fechas, sin esperar a tener los ids. */
+export async function repartosDelHogar(hogarId: string, desde: string, hasta: string) {
+  const sb = await supabaseServidor();
+  const { data, error } = await sb.from("transaction_splits")
+    .select("transaction_id, user_id, monto, transactions!inner(household_id, fecha)")
+    .eq("transactions.household_id", hogarId).gte("transactions.fecha", desde).lte("transactions.fecha", hasta);
+  if (error) throw error;
+  return (data ?? []).map(({ transaction_id, user_id, monto }) => ({ transaction_id, user_id, monto: Number(monto) }));
 }
 
 export interface FilaMeta {

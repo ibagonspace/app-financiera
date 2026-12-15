@@ -31,3 +31,12 @@ body {
   .boton-peligro { @apply inline-flex items-center justify-center rounded-lg px-2 py-1 text-xs font-semibold text-gasto hover:bg-gasto-claro; }
   .cifra { font-variant-numeric: tabular-nums; }
 }
+
+/* Botón de formulario mientras se envía (ver EnvioFormularios) */
+.enviando { opacity: 0.6; pointer-events: none; cursor: progress; }
+.enviando::after {
+  content: ""; width: 0.9em; height: 0.9em; margin-left: 0.4em; display: inline-block;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 9999px;
+  animation: girar 0.7s linear infinite; vertical-align: -0.1em;
+}
+@keyframes girar { to { transform: rotate(360deg); } }

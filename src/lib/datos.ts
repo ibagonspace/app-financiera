@@ -25,18 +25,17 @@ export interface Contexto {
 /** Datos de la sesión, del hogar y del espacio activo (una vez por petición). */
 export const contexto = cache(async (): Promise<Contexto> => {
   const sb = await supabaseServidor();
-  const { data: auth } = await sb.auth.getUser();
-  if (!auth.user) redirect("/login");
-  const userId = auth.user.id;
+  // getClaims valida la firma del token (el proxy ya refrescó la sesión) sin
+  // otra ida al servidor de autenticación.
+  const { data: auth } = await sb.auth.getClaims();
+  if (!auth?.claims?.sub) redirect("/login");
+  const userId = auth.claims.sub;
 
-  const [{ data: perfil }, { data: miembrosRaw }] = await Promise.all([
-    sb.from("profiles").select("nombre").eq("id", userId).single(),
+  // Perfiles visibles: el mío y el de mi pareja (RLS). Todo en una sola ronda.
+  const [{ data: perfiles }, { data: miembrosRaw }] = await Promise.all([
+    sb.from("profiles").select("id, nombre"),
     sb.from("household_members").select("household_id, user_id, rol, porcentaje_aporte, households(nombre)"),
   ]);
-  const ids = (miembrosRaw ?? []).map((m) => m.user_id);
-  const { data: perfiles } = ids.length
-    ? await sb.from("profiles").select("id, nombre").in("id", ids)
-    : { data: [] as { id: string; nombre: string }[] };
   const nombrePor = new Map((perfiles ?? []).map((p) => [p.id, p.nombre]));
   const miembros: Miembro[] = (miembrosRaw ?? []).map((m) => ({
     user_id: m.user_id,
@@ -51,7 +50,7 @@ export const contexto = cache(async (): Promise<Contexto> => {
   const pedido = almacen.get("espacio")?.value === "compartido" ? "compartido" : "personal";
   const espacio: Espacio = hogar ? pedido : "personal";
 
-  return { userId, email: auth.user.email ?? "", nombre: perfil?.nombre ?? "", hogar, miembros, espacio };
+  return { userId, email: String(auth.claims.email ?? ""), nombre: nombrePor.get(userId) ?? "", hogar, miembros, espacio };
 });
 
 /** Filtro de ámbito para las consultas del espacio activo. */

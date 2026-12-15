@@ -44,23 +44,25 @@ export default async function Independencia() {
   }
   const hoy = hoyISO();
   const sb = await supabaseServidor();
-  const { data: plan } = await sb.from("independence_plans").select("*").eq("household_id", ctx.hogar.id).single();
-  const { data: items } = plan ? await sb.from("plan_items").select("*").eq("plan_id", plan.id).order("orden") : { data: [] };
-  let goalId: string | null = plan?.goal_id ?? null;
-  if (!goalId) {
-    const { data: g } = await sb.from("goals").select("id").eq("household_id", ctx.hogar.id).eq("es_independencia", true).eq("archivada", false).limit(1).maybeSingle();
-    goalId = g?.id ?? null;
-  }
-  const { data: aportes } = goalId ? await sb.from("v_aportes_meta").select("user_id, aportado").eq("goal_id", goalId) : { data: [] };
-
   // Mi ingreso promedio real de los 3 meses anteriores (solo veo el mío).
   const desde = mesAtras(hoy, 3);
   const hasta = rangoMes(mesAtras(hoy, 1)).hasta;
-  const misIngresos = await movimientos(ctx, { espacio: "personal", tipo: "ingreso", desde, hasta });
+  // Todo lo que no depende de otra consulta va a la vez.
+  const [{ data: plan }, { data: metaIndep }, misIngresos, misDeudas] = await Promise.all([
+    sb.from("independence_plans").select("*").eq("household_id", ctx.hogar.id).single(),
+    sb.from("goals").select("id").eq("household_id", ctx.hogar.id).eq("es_independencia", true).eq("archivada", false).limit(1).maybeSingle(),
+    movimientos(ctx, { espacio: "personal", tipo: "ingreso", desde, hasta }),
+    deudas(ctx, "personal"),
+  ]);
+  const goalId: string | null = plan?.goal_id ?? metaIndep?.id ?? null;
+  const [{ data: items }, { data: aportes }] = await Promise.all([
+    plan ? sb.from("plan_items").select("*").eq("plan_id", plan.id).order("orden") : Promise.resolve({ data: [] }),
+    goalId ? sb.from("v_aportes_meta").select("user_id, aportado").eq("goal_id", goalId) : Promise.resolve({ data: [] }),
+  ]);
   const promedio = misIngresos.length ? Math.round(misIngresos.reduce((a, m) => a + m.monto, 0) / 3) : null;
 
   // Cuotas de mis deudas personales (las del otro son privadas).
-  const misCuotas = (await deudas(ctx, "personal")).filter((d) => d.saldo_pendiente > 0).reduce((a, d) => a + d.cuota_mensual, 0);
+  const misCuotas = misDeudas.filter((d) => d.saldo_pendiente > 0).reduce((a, d) => a + d.cuota_mensual, 0);
 
   const guardadas = (plan?.supuestos?.personas ?? {}) as Record<string, Partial<DatosSimulador["personas"][number]>>;
   const pesosDefecto = ctx.miembros.map((m) => m.porcentaje_aporte);

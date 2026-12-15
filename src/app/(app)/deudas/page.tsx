@@ -22,18 +22,20 @@ export default async function Deudas({ searchParams }: PageProps<"/deudas">) {
   const ctx = await contexto();
   const hoy = hoyISO();
   const sb = await supabaseServidor();
-  const [todas, mias, comunes, catsMias, catsComunes] = await Promise.all([
+  type Pago = { id: string; debt_id: string; fecha: string; capital: number; interes: number; pagado_por: string };
+  const [todas, mias, comunes, catsMias, catsComunes, pagosVisibles] = await Promise.all([
     deudas(ctx),
     cuentas(ctx, "personal"),
     ctx.hogar ? cuentas(ctx, "compartido") : Promise.resolve([]),
     categorias(ctx, "personal"),
     ctx.hogar ? categorias(ctx, "compartido") : Promise.resolve([]),
+    // Pagos de las deudas activas, en la misma ronda (RLS ya limita a las que veo).
+    sb.from("debt_payments").select("id, debt_id, fecha, capital, interes, pagado_por, debts!inner(archivada)")
+      .eq("debts.archivada", false).order("fecha", { ascending: false }).limit(200)
+      .then(({ data }) => (data ?? []).map(({ id, debt_id, fecha, capital, interes, pagado_por }) => ({ id, debt_id, fecha, capital, interes, pagado_por }) as Pago)),
   ]);
-  const ids = todas.map((d) => d.id);
-  const { data: pagos } = ids.length
-    ? await sb.from("debt_payments").select("id, debt_id, fecha, capital, interes, pagado_por")
-        .in("debt_id", ids).order("fecha", { ascending: false }).limit(200)
-    : { data: [] as { id: string; debt_id: string; fecha: string; capital: number; interes: number; pagado_por: string }[] };
+  const ids = new Set(todas.map((d) => d.id));
+  const pagos = pagosVisibles.filter((p) => ids.has(p.debt_id));
 
   const nombre = new Map(ctx.miembros.map((m) => [m.user_id, m.nombre]));
   nombre.set(ctx.userId, ctx.nombre);
