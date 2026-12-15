@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarClock, Home } from "lucide-react";
 import { contexto, fechaCorta, hoyISO, nombreMes, rangoMes } from "@/lib/datos";
 import {
-  categorias, cuentas, deudas, metas, misAportes, movimientos, ponerAlDiaRecurrentes, reglasRecurrentes, repartos,
+  categorias, cuentas, deudas, metas, misAportes, movimientos, ponerAlDiaRecurrentes, reglasRecurrentes, repartosDelHogar,
 } from "@/lib/consultas";
 import { capacidadDeAhorro, ocurrencias, progresoMeta, proximoPago, sumar, tasaDeAhorro, type Frecuencia } from "@/lib/finanzas";
 import { Aviso, Cifra, Indicador, Progreso, Titulo, Vacio } from "@/components/ui";
@@ -23,14 +23,14 @@ function sumarDias(iso: string, dias: number) {
 
 export default async function Inicio({ searchParams }: PageProps<"/">) {
   const sp = await searchParams;
-  const ctx = await contexto();
   const hoy = hoyISO();
-  await ponerAlDiaRecurrentes(hoy);
+  // Las dos cosas a la vez: datos de la sesión y poner al día los pagos automáticos.
+  const [ctx] = await Promise.all([contexto(), ponerAlDiaRecurrentes(hoy)]);
   const compartido = ctx.espacio === "compartido";
   const { desde, hasta } = rangoMes(hoy);
   const inicioSerie = mesAnterior(hoy, 5);
 
-  const [ctas, movs, cats, ms, reglas, dds] = await Promise.all([
+  const [ctas, movs, cats, ms, reglas, dds, repsMes, misAportesMes] = await Promise.all([
     cuentas(ctx),
     movimientos(ctx, { desde: inicioSerie, hasta }),
     categorias(ctx),
@@ -38,6 +38,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     compartido ? metas(ctx, "compartido") : metas(ctx),
     reglasRecurrentes(ctx),
     deudas(ctx, ctx.espacio),
+    compartido && ctx.hogar ? repartosDelHogar(ctx.hogar.id, desde, hasta) : Promise.resolve([]),
+    compartido ? Promise.resolve([]) : misAportes(ctx, desde, hasta),
   ]);
   const deudasVivas = dds.filter((d) => d.saldo_pendiente > 0);
   const totalDeuda = sumar(deudasVivas.map((d) => d.saldo_pendiente));
@@ -88,7 +90,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   let aportes: { user_id: string; nombre: string; pagado: number; corresponde: number; traspasos: number }[] = [];
   if (compartido) {
     const gastosMes = delMes.filter((m) => m.tipo === "gasto");
-    const reps = await repartos(gastosMes.map((m) => m.id));
+    const idsGastos = new Set(gastosMes.map((m) => m.id));
+    const reps = repsMes.filter((r) => idsGastos.has(r.transaction_id));
     const idsCompartidas = new Set(activas.map((c) => c.account_id));
     aportes = ctx.miembros.map((p) => ({
       user_id: p.user_id,
@@ -98,7 +101,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       traspasos: sumar(delMes.filter((m) => m.tipo === "traspaso" && m.pagado_por === p.user_id && m.to_account_id && idsCompartidas.has(m.to_account_id) && !idsCompartidas.has(m.account_id)).map((m) => m.monto)),
     }));
   }
-  const aportadoAlHogar = compartido ? 0 : sumar((await misAportes(ctx, desde, hasta)).map((m) => m.monto));
+  const aportadoAlHogar = compartido ? 0 : sumar(misAportesMes.map((m) => m.monto));
 
   return (
     <div className="space-y-5">

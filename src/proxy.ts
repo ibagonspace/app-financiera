@@ -19,11 +19,12 @@ export async function proxy(request: NextRequest) {
       },
     },
   );
-  // Refresca la sesión y valida el token con el servidor de autenticación.
-  const { data } = await supabase.auth.getUser();
+  // Refresca la sesión si hace falta y valida la firma del token. Con llaves
+  // asimétricas se verifica aquí mismo, sin ir al servidor de autenticación.
+  const { data } = await supabase.auth.getClaims();
   const ruta = request.nextUrl.pathname;
   const publica = PUBLICAS.some((p) => ruta === p || ruta.startsWith(p + "/"));
-  if (!data.user && !publica) {
+  if (!data?.claims && !publica) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = ruta === "/" ? "" : `?siguiente=${encodeURIComponent(ruta + request.nextUrl.search)}`;

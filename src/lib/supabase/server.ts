@@ -1,9 +1,10 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 
-/** Cliente de Supabase con la sesión de la persona (RLS aplica siempre). */
-export async function supabaseServidor() {
+/** Cliente de Supabase con la sesión de la persona (RLS aplica siempre). Uno por petición. */
+export const supabaseServidor = cache(async () => {
   const almacen = await cookies();
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -21,4 +22,4 @@ export async function supabaseServidor() {
       },
     },
   );
-}
+});

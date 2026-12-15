@@ -9,9 +9,8 @@ const s = (v: string | string[] | undefined) => (typeof v === "string" ? v : "")
 
 export default async function Movimientos({ searchParams }: PageProps<"/movimientos">) {
   const sp = await searchParams;
-  const ctx = await contexto();
   const hoy = hoyISO();
-  await ponerAlDiaRecurrentes(hoy);
+  const [ctx] = await Promise.all([contexto(), ponerAlDiaRecurrentes(hoy)]);
   const mes = rangoMes(hoy);
   const desde = s(sp.desde) || mes.desde;
   const hasta = s(sp.hasta) || mes.hasta;

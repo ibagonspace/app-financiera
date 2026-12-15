@@ -15,15 +15,18 @@ function mesSiguiente(iso: string, n: number) {
 }
 
 export async function VistaDinero({ espacio, sp }: { espacio: Espacio; sp: Record<string, string | string[] | undefined> }) {
-  const ctx = await contexto();
   const hoy = hoyISO();
-  await ponerAlDiaRecurrentes(hoy);
+  const [ctx] = await Promise.all([contexto(), ponerAlDiaRecurrentes(hoy)]);
   const compartido = espacio === "compartido";
   if (compartido && !ctx.hogar) {
     return <Vacio>Aún no tienes espacio compartido. Créalo en Configuración.</Vacio>;
   }
   const mes = rangoMes(hoy);
-  const [ctas, reglas] = await Promise.all([cuentas(ctx, espacio), reglasRecurrentes(ctx, espacio)]);
+  const [ctas, reglas, movsMes] = await Promise.all([
+    cuentas(ctx, espacio),
+    reglasRecurrentes(ctx, espacio),
+    movimientos(ctx, { espacio, desde: mes.desde, hasta: mes.hasta }),
+  ]);
   const activas = ctas.filter((c) => !c.archivada);
   // Flujo de caja = plata real: sin metas ni tarjetas de crédito (lo de la
   // tarjeta es deuda; su pago sí sale como traspaso enviado).
@@ -32,13 +35,13 @@ export async function VistaDinero({ espacio, sp }: { espacio: Espacio; sp: Recor
   // Flujo de caja del mes sobre las cuentas de uso diario (incluye traspasos compartidos que tocan mis cuentas)
   const sb = await supabaseServidor();
   const ids = diarias.map((c) => c.account_id);
-  const { data: tocan } = ids.length
-    ? await sb.from("transactions").select("tipo, monto, fecha, account_id, to_account_id")
-        .or(`account_id.in.(${ids.join(",")}),to_account_id.in.(${ids.join(",")})`).lte("fecha", mes.hasta)
-    : { data: [] };
-  const { data: iniciales } = ids.length
-    ? await sb.from("accounts").select("id, saldo_inicial").in("id", ids)
-    : { data: [] };
+  const [{ data: tocan }, { data: iniciales }] = ids.length
+    ? await Promise.all([
+        sb.from("transactions").select("tipo, monto, fecha, account_id, to_account_id")
+          .or(`account_id.in.(${ids.join(",")}),to_account_id.in.(${ids.join(",")})`).lte("fecha", mes.hasta),
+        sb.from("accounts").select("id, saldo_inicial").in("id", ids),
+      ])
+    : [{ data: [] }, { data: [] }];
   const flujo = flujoDeCaja(iniciales ?? [], tocan ?? [], mes.desde, mes.hasta);
 
   // Proyección de los próximos 3 meses con reglas recurrentes
@@ -53,7 +56,6 @@ export async function VistaDinero({ espacio, sp }: { espacio: Espacio; sp: Recor
   });
   let saldoProy = flujo.saldoFinal;
   const fijosMes = sumar(reglas.filter((g) => g.tipo === "gasto").map((g) => montoMensual(g.monto, g.frecuencia as Frecuencia)));
-  const movsMes = await movimientos(ctx, { espacio, desde: mes.desde, hasta: mes.hasta });
   const gastosMes = sumar(movsMes.filter((m) => m.tipo === "gasto").map((m) => m.monto));
   const pendientesMes = sumar(
     reglas.filter((g) => g.tipo === "gasto").flatMap((g) =>

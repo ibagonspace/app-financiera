@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { EnvioFormularios } from "@/components/EnvioFormularios";
 import { LogOut, Plus } from "lucide-react";
 import { contexto } from "@/lib/datos";
 import { BarraInferior, BarraLateral } from "@/components/Navegacion";
@@ -47,6 +49,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
         <main className="mx-auto max-w-6xl px-4 py-5">{children}</main>
       </div>
       <BarraInferior />
+      <Suspense fallback={null}><EnvioFormularios /></Suspense>
     </div>
   );
 }
