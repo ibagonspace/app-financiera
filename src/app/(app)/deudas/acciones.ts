@@ -5,6 +5,7 @@ import { z } from "zod";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { contexto } from "@/lib/datos";
 import { aCentavos } from "@/lib/finanzas";
+import { servicios } from "@/lib/nucleo";
 
 const err = (m: string) => redirect(`/deudas?error=${encodeURIComponent(m)}`);
 const dinero = (t: string | undefined, permitirCero = false) => {
@@ -38,44 +39,19 @@ export async function crearDeuda(form: FormData) {
   if (!r.success) return err(r.error.issues[0].message);
   const d = r.data;
   const tarjeta = d.clase === "tarjeta";
-  const saldo = dinero(d.saldo, tarjeta);
-  if (saldo === null) return err(tarjeta ? "Escribe cuánto debes hoy en la tarjeta (0 si nada)" : "Escribe cuánto debes hoy");
-  const cupo = d.cupo?.trim() ? dinero(d.cupo) : undefined;
-  if (cupo === null) return err("El cupo no es válido");
-  if (cupo && saldo > cupo) return err("Lo que debes no puede superar el cupo de la tarjeta");
-  const cuota = dinero(d.cuota, true);
-  if (cuota === null) return err("La cuota mensual no es válida");
-  const tasa = d.tasa?.trim() ? Number(d.tasa.replace(",", ".")) : 0;
-  if (!(tasa >= 0 && tasa <= 500)) return err("La tasa debe estar entre 0 y 500 % E.A.");
-  const dia = entero(d.dia_pago, 1, 31);
-  const plazo = entero(d.plazo, 1, 600);
-  if (dia === undefined) return err("El día de pago debe estar entre 1 y 31");
-  if (plazo === undefined) return err("El plazo debe ser un número de meses entre 1 y 600");
-
   const ctx = await contexto();
-  const compartida = d.espacio === "compartido";
-  if (compartida && !ctx.hogar) return err("Aún no tienes espacio compartido");
-  const responsable = compartida && ctx.miembros.some((m) => m.user_id === d.responsable) ? d.responsable! : ctx.userId;
   const sb = await supabaseServidor();
-  if (tarjeta) {
-    const { error } = await sb.rpc("crear_tarjeta", {
-      p_household: compartida ? ctx.hogar!.id : null, p_nombre: d.nombre, p_acreedor: d.acreedor ?? "",
-      p_deuda_actual: saldo, p_cupo: cupo ?? null, p_tasa_ea: tasa, p_cuota: cuota, p_dia_pago: dia,
-      p_responsable: responsable, p_notas: d.notas || null,
-    });
-    if (error) return err(`No se guardó la tarjeta: ${error.message}`);
-    revalidatePath("/", "layout");
-    redirect("/deudas?ok=tarjeta");
-  }
-  const { error } = await sb.from("debts").insert({
-    ...(compartida ? { household_id: ctx.hogar!.id } : { owner_user_id: ctx.userId }),
-    nombre: d.nombre, acreedor: d.acreedor ?? "", saldo_inicial: saldo, tasa_ea: tasa, cuota_mensual: cuota,
-    dia_pago: dia, plazo_meses: plazo, fecha_vencimiento: d.vencimiento?.trim() || null,
-    responsable, notas: d.notas || null,
+  // Validaciones y armado en el núcleo compartido con la app iOS.
+  const res = await servicios.crearDeuda(sb, ctx, {
+    clase: d.clase, espacio: d.espacio, nombre: d.nombre, acreedor: d.acreedor,
+    saldo: dinero(d.saldo, tarjeta), cupo: d.cupo?.trim() ? dinero(d.cupo) : undefined,
+    cuota: dinero(d.cuota, true), tasa: d.tasa?.trim() ? Number(d.tasa.replace(",", ".")) : 0,
+    dia_pago: entero(d.dia_pago, 1, 31), plazo: entero(d.plazo, 1, 600), vencimiento: d.vencimiento,
+    responsable: d.responsable, notas: d.notas,
   });
-  if (error) return err(`No se guardó: ${error.message}`);
+  if (res.error) return err(res.error);
   revalidatePath("/", "layout");
-  redirect("/deudas?ok=deuda");
+  redirect(tarjeta ? "/deudas?ok=tarjeta" : "/deudas?ok=deuda");
 }
 
 const Pago = z.object({
@@ -89,24 +65,18 @@ const Pago = z.object({
 export async function pagarDeuda(form: FormData) {
   const r = Pago.safeParse(Object.fromEntries(form));
   if (!r.success) return err(r.error.issues[0].message);
-  const monto = dinero(r.data.monto);
-  if (!monto) return err("Escribe un valor de pago válido");
-  const interes = dinero(r.data.interes, true);
-  if (interes === null) return err("Los intereses no son válidos");
-  const sb = await supabaseServidor();
-  const { error } = await sb.rpc("registrar_pago_deuda", {
-    p_deuda: r.data.deuda, p_monto: monto, p_interes: interes, p_fecha: r.data.fecha, p_cuenta: r.data.cuenta,
+  const { error } = await servicios.pagarDeuda(await supabaseServidor(), {
+    deuda: r.data.deuda, cuenta: r.data.cuenta, monto: dinero(r.data.monto), interes: dinero(r.data.interes, true), fecha: r.data.fecha,
   });
-  if (error) return err(`No se guardó el pago: ${error.message}`);
+  if (error) return err(error);
   revalidatePath("/", "layout");
   redirect("/deudas?ok=pago");
 }
 
 export async function archivarDeuda(form: FormData) {
   const id = z.uuid().parse(form.get("id"));
-  const sb = await supabaseServidor();
-  const { error } = await sb.from("debts").update({ archivada: true }).eq("id", id);
-  if (error) return err(error.message);
+  const { error } = await servicios.archivarDeuda(await supabaseServidor(), id);
+  if (error) return err(error);
   revalidatePath("/", "layout");
   redirect("/deudas");
 }
@@ -123,18 +93,10 @@ const Compra = z.object({
 export async function comprarConTarjeta(form: FormData) {
   const r = Compra.safeParse(Object.fromEntries(form));
   if (!r.success) return err(r.error.issues[0].message);
-  const monto = dinero(r.data.monto);
-  if (!monto) return err("Escribe un valor de compra válido");
-  const sb = await supabaseServidor();
-  const { data: d, error: e1 } = await sb.from("debts").select("account_id, owner_user_id, household_id")
-    .eq("id", r.data.deuda).single();
-  if (e1 || !d?.account_id) return err("Tarjeta no encontrada");
-  const { error } = await sb.rpc("guardar_movimiento", { p: {
-    owner_user_id: d.owner_user_id, household_id: d.household_id, tipo: "gasto", monto,
-    fecha: r.data.fecha, descripcion: r.data.descripcion, account_id: d.account_id,
-    category_id: r.data.categoria, metodo_pago: "credito",
-  } });
-  if (error) return err(`No se guardó la compra: ${error.message}`);
+  const { error } = await servicios.comprarConTarjeta(await supabaseServidor(), {
+    deuda: r.data.deuda, monto: dinero(r.data.monto), descripcion: r.data.descripcion, categoria: r.data.categoria, fecha: r.data.fecha,
+  });
+  if (error) return err(error);
   revalidatePath("/", "layout");
   redirect("/deudas?ok=compra");
 }
@@ -150,13 +112,10 @@ const PagoTarjeta = z.object({
 export async function pagarTarjeta(form: FormData) {
   const r = PagoTarjeta.safeParse(Object.fromEntries(form));
   if (!r.success) return err(r.error.issues[0].message);
-  const monto = dinero(r.data.monto);
-  if (!monto) return err("Escribe un valor de pago válido");
-  const sb = await supabaseServidor();
-  const { error } = await sb.rpc("pagar_tarjeta", {
-    p_deuda: r.data.deuda, p_monto: monto, p_fecha: r.data.fecha, p_cuenta: r.data.cuenta,
+  const { error } = await servicios.pagarTarjeta(await supabaseServidor(), {
+    deuda: r.data.deuda, cuenta: r.data.cuenta, monto: dinero(r.data.monto), fecha: r.data.fecha,
   });
-  if (error) return err(`No se guardó el pago: ${error.message}`);
+  if (error) return err(error);
   revalidatePath("/", "layout");
   redirect("/deudas?ok=pago_tarjeta");
 }
@@ -172,13 +131,10 @@ const Cargo = z.object({
 export async function cargarInteresTarjeta(form: FormData) {
   const r = Cargo.safeParse(Object.fromEntries(form));
   if (!r.success) return err(r.error.issues[0].message);
-  const monto = dinero(r.data.monto);
-  if (!monto) return err("Escribe un valor válido");
-  const sb = await supabaseServidor();
-  const { error } = await sb.rpc("cargar_interes_tarjeta", {
-    p_deuda: r.data.deuda, p_monto: monto, p_fecha: r.data.fecha, p_concepto: r.data.concepto,
+  const { error } = await servicios.cargarInteresTarjeta(await supabaseServidor(), {
+    deuda: r.data.deuda, monto: dinero(r.data.monto), concepto: r.data.concepto, fecha: r.data.fecha,
   });
-  if (error) return err(`No se guardó: ${error.message}`);
+  if (error) return err(error);
   revalidatePath("/", "layout");
   redirect("/deudas?ok=cargo");
 }

@@ -1,25 +1,15 @@
 import Link from "next/link";
 import { CalendarClock, Home } from "lucide-react";
-import { contexto, fechaCorta, hoyISO, nombreMes, rangoMes } from "@/lib/datos";
+import { contexto, fechaCorta, hoyISO, nombreMes } from "@/lib/datos";
 import {
   categorias, cuentas, deudas, metas, misAportes, movimientos, ponerAlDiaRecurrentes, reglasRecurrentes, repartosDelHogar,
 } from "@/lib/consultas";
-import { capacidadDeAhorro, ocurrencias, progresoMeta, proximoPago, sumar, tasaDeAhorro, type Frecuencia } from "@/lib/finanzas";
+import { progresoMeta } from "@/lib/finanzas";
+import { rangoInicio, resumenInicio } from "@/lib/nucleo";
 import { Aviso, Cifra, Indicador, Progreso, Titulo, Vacio } from "@/components/ui";
 import { crearPagoProgramado } from "./acciones-inicio";
 import { crearMeta } from "./metas/acciones";
 import { DistribucionGastos, IngresosVsGastos } from "@/components/GraficosDiferidos";
-
-function mesAnterior(iso: string, n: number) {
-  const [a, m] = iso.split("-").map(Number);
-  const d = new Date(Date.UTC(a, m - 1 - n, 1));
-  return d.toISOString().slice(0, 10);
-}
-
-function sumarDias(iso: string, dias: number) {
-  const [a, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10);
-}
 
 export default async function Inicio({ searchParams }: PageProps<"/">) {
   const sp = await searchParams;
@@ -27,8 +17,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   // Las dos cosas a la vez: datos de la sesión y poner al día los pagos automáticos.
   const [ctx] = await Promise.all([contexto(), ponerAlDiaRecurrentes(hoy)]);
   const compartido = ctx.espacio === "compartido";
-  const { desde, hasta } = rangoMes(hoy);
-  const inicioSerie = mesAnterior(hoy, 5);
+  const { desde, hasta, inicioSerie } = rangoInicio(hoy);
 
   const [ctas, movs, cats, ms, reglas, dds, repsMes, misAportesMes] = await Promise.all([
     cuentas(ctx),
@@ -41,67 +30,15 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     compartido && ctx.hogar ? repartosDelHogar(ctx.hogar.id, desde, hasta) : Promise.resolve([]),
     compartido ? Promise.resolve([]) : misAportes(ctx, desde, hasta),
   ]);
-  const deudasVivas = dds.filter((d) => d.saldo_pendiente > 0);
-  const totalDeuda = sumar(deudasVivas.map((d) => d.saldo_pendiente));
-  const cuotasDeuda = sumar(deudasVivas.map((d) => d.cuota_mensual));
-
-  const activas = ctas.filter((c) => !c.archivada);
-  const disponible = sumar(activas.filter((c) => !["meta", "ahorro", "tarjeta"].includes(c.tipo)).map((c) => c.saldo));
-  const ahorros = sumar(activas.filter((c) => ["meta", "ahorro"].includes(c.tipo)).map((c) => c.saldo));
-
-  const delMes = movs.filter((m) => m.fecha >= desde && m.fecha <= hasta);
-  const ingresos = sumar(delMes.filter((m) => m.tipo === "ingreso").map((m) => m.monto));
-  const gastos = sumar(delMes.filter((m) => m.tipo === "gasto").map((m) => m.monto));
-  const balance = capacidadDeAhorro(ingresos, gastos);
-  const tasa = tasaDeAhorro(ingresos, balance);
-
-  const serie = Array.from({ length: 6 }, (_, i) => {
-    const r = rangoMes(mesAnterior(hoy, 5 - i));
-    const del = movs.filter((m) => m.fecha >= r.desde && m.fecha <= r.hasta);
-    return {
-      mes: nombreMes(r.desde),
-      ingresos: sumar(del.filter((m) => m.tipo === "ingreso").map((m) => m.monto)),
-      gastos: sumar(del.filter((m) => m.tipo === "gasto").map((m) => m.monto)),
-    };
+  // Mismos indicadores que la app iOS (src/lib/nucleo/indicadores.ts).
+  const r = resumenInicio({
+    hoy, ctx, cuentas: ctas, movimientos: movs, categorias: cats, reglas, deudas: dds,
+    repartosMes: repsMes, misAportesMes,
   });
-
-  const nombreCat = new Map(cats.map((c) => [c.id, c.nombre]));
-  const porCat = new Map<string, number>();
-  for (const m of delMes.filter((x) => x.tipo === "gasto")) {
-    const n = m.category_id ? nombreCat.get(m.category_id) ?? "Sin categoría" : "Sin categoría";
-    porCat.set(n, (porCat.get(n) ?? 0) + m.monto);
-  }
-  const distribucion = [...porCat.entries()].map(([nombre, valor]) => ({ nombre, valor })).sort((a, b) => b.valor - a.valor);
-
-  const limite = sumarDias(hoy, 30);
-  const proximos = reglas
-    .filter((r) => r.tipo === "gasto")
-    .flatMap((r) => ocurrencias(r.fecha_inicio, r.frecuencia as Frecuencia, sumarDias(hoy, 1), limite, r.fecha_fin)
-      .map((f) => ({ fecha: f, descripcion: r.descripcion as string, monto: r.monto as number })))
-    .concat(deudasVivas.filter((d) => d.dia_pago && d.cuota_mensual > 0).map((d) => ({
-      fecha: proximoPago(sumarDias(hoy, 1), d.dia_pago!), descripcion: `Cuota ${d.nombre}`, monto: Math.min(d.cuota_mensual, d.saldo_pendiente),
-    })).filter((p) => p.fecha <= limite))
-    .sort((a, b) => a.fecha.localeCompare(b.fecha))
-    .slice(0, 8);
+  const { disponible, ahorros, ingresos, gastos, balance, tasa, totalDeuda, cuotasDeuda, serie, distribucion, proximos, aportes, aportadoAlHogar } = r;
+  const activas = ctas.filter((c) => !c.archivada);
   const cuentasPago = activas.filter((c) => c.tipo !== "meta");
   const catsGasto = cats.filter((c) => c.tipo === "gasto");
-
-  // Aportes de cada persona (solo en compartido) y aportes míos (en personal)
-  let aportes: { user_id: string; nombre: string; pagado: number; corresponde: number; traspasos: number }[] = [];
-  if (compartido) {
-    const gastosMes = delMes.filter((m) => m.tipo === "gasto");
-    const idsGastos = new Set(gastosMes.map((m) => m.id));
-    const reps = repsMes.filter((r) => idsGastos.has(r.transaction_id));
-    const idsCompartidas = new Set(activas.map((c) => c.account_id));
-    aportes = ctx.miembros.map((p) => ({
-      user_id: p.user_id,
-      nombre: p.nombre,
-      pagado: sumar(gastosMes.filter((m) => m.pagado_por === p.user_id).map((m) => m.monto)),
-      corresponde: sumar(reps.filter((r) => r.user_id === p.user_id).map((r) => r.monto)),
-      traspasos: sumar(delMes.filter((m) => m.tipo === "traspaso" && m.pagado_por === p.user_id && m.to_account_id && idsCompartidas.has(m.to_account_id) && !idsCompartidas.has(m.account_id)).map((m) => m.monto)),
-    }));
-  }
-  const aportadoAlHogar = compartido ? 0 : sumar(misAportesMes.map((m) => m.monto));
 
   return (
     <div className="space-y-5">

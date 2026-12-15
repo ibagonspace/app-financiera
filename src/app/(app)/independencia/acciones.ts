@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { contexto } from "@/lib/datos";
+import { servicios } from "@/lib/nucleo";
 
 const cent = z.number().int().min(0).max(1e15);
 const Plan = z.object({
@@ -24,10 +25,8 @@ export async function guardarPlan(json: string): Promise<{ ok: boolean; error?: 
   const r = Plan.safeParse(JSON.parse(json));
   if (!r.success) return { ok: false, error: `Datos inválidos: ${r.error.issues[0].message}` };
   const ctx = await contexto();
-  if (!ctx.hogar) return { ok: false, error: "Aún no tienes espacio compartido" };
-  const sb = await supabaseServidor();
-  const { error } = await sb.rpc("guardar_plan", { p: r.data });
-  if (error) return { ok: false, error: error.message };
+  const { error } = await servicios.guardarPlan(await supabaseServidor(), ctx, r.data);
+  if (error) return { ok: false, error };
   revalidatePath("/independencia");
   return { ok: true };
 }

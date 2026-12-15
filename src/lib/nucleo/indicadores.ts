@@ -1,0 +1,176 @@
+// Indicadores financieros (KPI) calculados igual en la web y en la app iOS.
+// Funciones puras: reciben las filas ya leídas y devuelven los números.
+import {
+  capacidadDeAhorro, flujoDeCaja, montoMensual, ocurrencias, proximoPago, sumar, tasaDeAhorro, type Frecuencia,
+} from "../finanzas";
+import { mesAnterior, mesSiguiente, nombreMes, rangoMes, sumarDias } from "./fechas";
+import type {
+  Contexto, FilaCategoria, FilaCuenta, FilaDeuda, FilaMovimiento, FilaRegla, FilaReparto,
+} from "./tipos";
+
+/** Cuentas que no son plata propia de uso diario. */
+export const NO_DISPONIBLE = ["meta", "ahorro", "tarjeta"];
+
+export interface EntradaInicio {
+  hoy: string;
+  ctx: Contexto;
+  cuentas: FilaCuenta[];
+  /** Movimientos del espacio activo desde hace 5 meses hasta fin de este mes. */
+  movimientos: FilaMovimiento[];
+  categorias: FilaCategoria[];
+  reglas: FilaRegla[];
+  deudas: FilaDeuda[];
+  /** Solo en compartido: repartos de los gastos del mes. */
+  repartosMes: FilaReparto[];
+  /** Solo en personal: mis traspasos a lo compartido este mes. */
+  misAportesMes: FilaMovimiento[];
+}
+
+export interface PagoProximo { fecha: string; descripcion: string; monto: number }
+export interface AportePersona { user_id: string; nombre: string; pagado: number; corresponde: number; traspasos: number }
+
+export interface ResumenInicio {
+  disponible: number;
+  ahorros: number;
+  ingresos: number;
+  gastos: number;
+  balance: number;
+  tasa: number | null;
+  totalDeuda: number;
+  cuotasDeuda: number;
+  aportadoAlHogar: number;
+  serie: { mes: string; ingresos: number; gastos: number }[];
+  distribucion: { nombre: string; valor: number }[];
+  proximos: PagoProximo[];
+  aportes: AportePersona[];
+}
+
+/** Rango de fechas que necesita el inicio (6 meses de serie). */
+export function rangoInicio(hoy: string) {
+  const { desde, hasta } = rangoMes(hoy);
+  return { desde, hasta, inicioSerie: mesAnterior(hoy, 5) };
+}
+
+export function resumenInicio(e: EntradaInicio): ResumenInicio {
+  const { hoy, ctx } = e;
+  const compartido = ctx.espacio === "compartido";
+  const { desde, hasta } = rangoMes(hoy);
+
+  const deudasVivas = e.deudas.filter((d) => d.saldo_pendiente > 0);
+  const totalDeuda = sumar(deudasVivas.map((d) => d.saldo_pendiente));
+  const cuotasDeuda = sumar(deudasVivas.map((d) => d.cuota_mensual));
+
+  const activas = e.cuentas.filter((c) => !c.archivada);
+  const disponible = sumar(activas.filter((c) => !NO_DISPONIBLE.includes(c.tipo)).map((c) => c.saldo));
+  const ahorros = sumar(activas.filter((c) => ["meta", "ahorro"].includes(c.tipo)).map((c) => c.saldo));
+
+  const delMes = e.movimientos.filter((m) => m.fecha >= desde && m.fecha <= hasta);
+  const ingresos = sumar(delMes.filter((m) => m.tipo === "ingreso").map((m) => m.monto));
+  const gastos = sumar(delMes.filter((m) => m.tipo === "gasto").map((m) => m.monto));
+  const balance = capacidadDeAhorro(ingresos, gastos);
+  const tasa = tasaDeAhorro(ingresos, balance);
+
+  const serie = Array.from({ length: 6 }, (_, i) => {
+    const r = rangoMes(mesAnterior(hoy, 5 - i));
+    const del = e.movimientos.filter((m) => m.fecha >= r.desde && m.fecha <= r.hasta);
+    return {
+      mes: nombreMes(r.desde),
+      ingresos: sumar(del.filter((m) => m.tipo === "ingreso").map((m) => m.monto)),
+      gastos: sumar(del.filter((m) => m.tipo === "gasto").map((m) => m.monto)),
+    };
+  });
+
+  const nombreCat = new Map(e.categorias.map((c) => [c.id, c.nombre]));
+  const porCat = new Map<string, number>();
+  for (const m of delMes.filter((x) => x.tipo === "gasto")) {
+    const n = m.category_id ? nombreCat.get(m.category_id) ?? "Sin categoría" : "Sin categoría";
+    porCat.set(n, (porCat.get(n) ?? 0) + m.monto);
+  }
+  const distribucion = [...porCat.entries()].map(([nombre, valor]) => ({ nombre, valor })).sort((a, b) => b.valor - a.valor);
+
+  const proximos = proximosPagos(hoy, e.reglas, deudasVivas);
+
+  // Aportes de cada persona (solo en compartido) y aportes míos (en personal)
+  let aportes: AportePersona[] = [];
+  if (compartido) {
+    const gastosMes = delMes.filter((m) => m.tipo === "gasto");
+    const idsGastos = new Set(gastosMes.map((m) => m.id));
+    const reps = e.repartosMes.filter((r) => idsGastos.has(r.transaction_id));
+    const idsCompartidas = new Set(activas.map((c) => c.account_id));
+    aportes = ctx.miembros.map((p) => ({
+      user_id: p.user_id,
+      nombre: p.nombre,
+      pagado: sumar(gastosMes.filter((m) => m.pagado_por === p.user_id).map((m) => m.monto)),
+      corresponde: sumar(reps.filter((r) => r.user_id === p.user_id).map((r) => r.monto)),
+      traspasos: sumar(delMes.filter((m) => m.tipo === "traspaso" && m.pagado_por === p.user_id && m.to_account_id
+        && idsCompartidas.has(m.to_account_id) && !idsCompartidas.has(m.account_id)).map((m) => m.monto)),
+    }));
+  }
+  const aportadoAlHogar = compartido ? 0 : sumar(e.misAportesMes.map((m) => m.monto));
+
+  return { disponible, ahorros, ingresos, gastos, balance, tasa, totalDeuda, cuotasDeuda, aportadoAlHogar, serie, distribucion, proximos, aportes };
+}
+
+/** Pagos de los próximos 30 días: recurrentes de gasto y cuotas de deudas. */
+export function proximosPagos(hoy: string, reglas: FilaRegla[], deudasVivas: FilaDeuda[], dias = 30, max = 8): PagoProximo[] {
+  const limite = sumarDias(hoy, dias);
+  return reglas
+    .filter((r) => r.tipo === "gasto")
+    .flatMap((r) => ocurrencias(r.fecha_inicio, r.frecuencia as Frecuencia, sumarDias(hoy, 1), limite, r.fecha_fin)
+      .map((f) => ({ fecha: f, descripcion: r.descripcion, monto: r.monto })))
+    .concat(deudasVivas.filter((d) => d.dia_pago && d.cuota_mensual > 0).map((d) => ({
+      fecha: proximoPago(sumarDias(hoy, 1), d.dia_pago!), descripcion: `Cuota ${d.nombre}`, monto: Math.min(d.cuota_mensual, d.saldo_pendiente),
+    })).filter((p) => p.fecha <= limite))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))
+    .slice(0, max);
+}
+
+/** Cuentas de uso diario para el flujo de caja: plata real, sin metas ni tarjetas. */
+export function cuentasDiarias(cuentas: FilaCuenta[]) {
+  return cuentas.filter((c) => !c.archivada && !["meta", "tarjeta"].includes(c.tipo));
+}
+
+export interface ResumenDinero {
+  flujo: ReturnType<typeof flujoDeCaja>;
+  proyeccion: { mes: string; ingresos: number; gastos: number; saldo: number }[];
+  fijosMes: number;
+  gastosMes: number;
+  pendientesMes: number;
+  ahorroMetas: number;
+  disponible: number;
+}
+
+/** Mi dinero / Dinero compartido: flujo de caja del mes y proyección de 3 meses. */
+export function resumenDinero(e: {
+  hoy: string;
+  cuentas: FilaCuenta[];
+  reglas: FilaRegla[];
+  movimientosMes: FilaMovimiento[];
+  iniciales: { id: string; saldo_inicial: number }[];
+  tocan: FilaMovimiento[];
+}): ResumenDinero {
+  const { hoy, reglas } = e;
+  const mes = rangoMes(hoy);
+  const activas = e.cuentas.filter((c) => !c.archivada);
+  const flujo = flujoDeCaja(e.iniciales, e.tocan, mes.desde, mes.hasta);
+  let saldo = flujo.saldoFinal;
+  const proyeccion = [1, 2, 3].map((n) => {
+    const r = rangoMes(mesSiguiente(hoy, n));
+    let ingresos = 0, gastos = 0;
+    for (const g of reglas) {
+      const veces = ocurrencias(g.fecha_inicio, g.frecuencia as Frecuencia, r.desde, r.hasta, g.fecha_fin).length;
+      if (g.tipo === "ingreso") ingresos += veces * g.monto; else gastos += veces * g.monto;
+    }
+    saldo += ingresos - gastos;
+    return { mes: nombreMes(r.desde), ingresos, gastos, saldo };
+  });
+  const fijosMes = sumar(reglas.filter((g) => g.tipo === "gasto").map((g) => montoMensual(g.monto, g.frecuencia as Frecuencia)));
+  const gastosMes = sumar(e.movimientosMes.filter((m) => m.tipo === "gasto").map((m) => m.monto));
+  const pendientesMes = sumar(
+    reglas.filter((g) => g.tipo === "gasto").flatMap((g) =>
+      ocurrencias(g.fecha_inicio, g.frecuencia as Frecuencia, hoy > mes.desde ? hoy : mes.desde, mes.hasta, g.fecha_fin)
+        .filter((f) => f > hoy).map(() => g.monto)),
+  );
+  const ahorroMetas = sumar(activas.filter((c) => c.tipo === "meta").map((c) => c.saldo));
+  return { flujo, proyeccion, fijosMes, gastosMes, pendientesMes, ahorroMetas, disponible: flujo.saldoFinal - pendientesMes };
+}

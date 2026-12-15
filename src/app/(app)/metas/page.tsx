@@ -1,7 +1,6 @@
 import { contexto, fechaCorta, hoyISO } from "@/lib/datos";
-import { cuentas, metas } from "@/lib/consultas";
+import { cuentas, detalleMetas, metas } from "@/lib/consultas";
 import { progresoMeta } from "@/lib/finanzas";
-import { supabaseServidor } from "@/lib/supabase/server";
 import { Aviso, Cifra, Progreso, Titulo, Vacio } from "@/components/ui";
 import { aportarMeta, archivarMeta, crearMeta } from "./acciones";
 
@@ -9,21 +8,12 @@ export default async function Metas({ searchParams }: PageProps<"/metas">) {
   const sp = await searchParams;
   const ctx = await contexto();
   const hoy = hoyISO();
-  const sb = await supabaseServidor();
   const [todas, mias, comunes] = await Promise.all([
     metas(ctx),
     cuentas(ctx, "personal"),
     ctx.hogar ? cuentas(ctx, "compartido") : Promise.resolve([]),
   ]);
-  const ids = todas.map((m) => m.id);
-  const [{ data: participantes }, { data: aportes }, { data: historial }] = await Promise.all([
-    ids.length ? sb.from("goal_members").select("goal_id, user_id, porcentaje").in("goal_id", ids) : Promise.resolve({ data: [] }),
-    ids.length ? sb.from("v_aportes_meta").select("goal_id, user_id, aportado").in("goal_id", ids) : Promise.resolve({ data: [] }),
-    ids.length
-      ? sb.from("transactions").select("id, fecha, monto, pagado_por, account_id, to_account_id")
-          .eq("tipo", "traspaso").in("to_account_id", todas.map((m) => m.account_id)).order("fecha", { ascending: false }).limit(50)
-      : Promise.resolve({ data: [] }),
-  ]);
+  const { participantes, aportes, historial } = await detalleMetas(todas);
   const nombre = new Map(ctx.miembros.map((m) => [m.user_id, m.nombre]));
   nombre.set(ctx.userId, ctx.nombre);
   const origenes = (compartida: boolean) => [
@@ -40,10 +30,10 @@ export default async function Metas({ searchParams }: PageProps<"/metas">) {
       {todas.length === 0 && <Vacio>Todavía no hay metas. Crea la primera abajo.</Vacio>}
       <div className="grid gap-4 lg:grid-cols-2">
         {todas.map((m) => {
-          const parts = (participantes ?? []).filter((p) => p.goal_id === m.id).map((p) => ({ user_id: p.user_id, porcentaje: Number(p.porcentaje) }));
+          const parts = participantes.filter((p) => p.goal_id === m.id).map((p) => ({ user_id: p.user_id, porcentaje: Number(p.porcentaje) }));
           const p = progresoMeta(m.monto_objetivo, m.acumulado, hoy, m.fecha_limite, parts);
-          const ap = (aportes ?? []).filter((a) => a.goal_id === m.id);
-          const hist = (historial ?? []).filter((h) => h.to_account_id === m.account_id).slice(0, 5);
+          const ap = aportes.filter((a) => a.goal_id === m.id);
+          const hist = historial.filter((h) => h.to_account_id === m.account_id).slice(0, 5);
           const compartida = !!m.household_id;
           return (
             <article key={m.id} className="tarjeta space-y-3">
