@@ -17,6 +17,7 @@ export function BarraLateral() {
           <Link
             key={texto}
             href={href}
+            prefetch
             className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium ${
               activo(ruta, href) ? "bg-white/15 text-white" : "text-white/75 hover:bg-white/10 hover:text-white"
             }`}
@@ -36,7 +37,7 @@ export function BarraLateral() {
 export function BarraInferior() {
   const ruta = usePathname();
   const item = (href: string, texto: string, Icono: typeof Home) => (
-    <Link href={href} className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${activo(ruta, href) ? "text-marino font-semibold" : "text-suave"}`}>
+    <Link href={href} prefetch className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${activo(ruta, href) ? "text-marino font-semibold" : "text-suave"}`}>
       <Icono size={20} /> {texto}
     </Link>
   );
@@ -44,7 +45,7 @@ export function BarraInferior() {
     <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center border-t border-borde bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
       {item("/", "Inicio", LayoutDashboard)}
       {item("/movimientos", "Movimientos", ArrowLeftRight)}
-      <Link href="/movimientos/nuevo" aria-label="Registrar movimiento" className="-mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-ahorro text-white shadow-lg">
+      <Link href="/movimientos/nuevo" prefetch aria-label="Registrar movimiento" className="-mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-ahorro text-white shadow-lg">
         <Plus size={26} />
       </Link>
       {item("/deudas", "Deudas", CreditCard)}
