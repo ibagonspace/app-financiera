@@ -8,7 +8,7 @@ import { capacidadDeAhorro, ocurrencias, progresoMeta, proximoPago, sumar, tasaD
 import { Aviso, Cifra, Indicador, Progreso, Titulo, Vacio } from "@/components/ui";
 import { crearPagoProgramado } from "./acciones-inicio";
 import { crearMeta } from "./metas/acciones";
-import { DistribucionGastos, IngresosVsGastos } from "@/components/Graficos";
+import { DistribucionGastos, IngresosVsGastos } from "@/components/GraficosDiferidos";
 
 function mesAnterior(iso: string, n: number) {
   const [a, m] = iso.split("-").map(Number);
