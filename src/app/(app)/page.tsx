@@ -5,7 +5,9 @@ import {
   categorias, cuentas, deudas, metas, misAportes, movimientos, ponerAlDiaRecurrentes, reglasRecurrentes, repartos,
 } from "@/lib/consultas";
 import { capacidadDeAhorro, ocurrencias, progresoMeta, proximoPago, sumar, tasaDeAhorro, type Frecuencia } from "@/lib/finanzas";
-import { Cifra, Indicador, Progreso, Titulo, Vacio } from "@/components/ui";
+import { Aviso, Cifra, Indicador, Progreso, Titulo, Vacio } from "@/components/ui";
+import { crearPagoProgramado } from "./acciones-inicio";
+import { crearMeta } from "./metas/acciones";
 import { DistribucionGastos, IngresosVsGastos } from "@/components/Graficos";
 
 function mesAnterior(iso: string, n: number) {
@@ -19,7 +21,8 @@ function sumarDias(iso: string, dias: number) {
   return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10);
 }
 
-export default async function Inicio() {
+export default async function Inicio({ searchParams }: PageProps<"/">) {
+  const sp = await searchParams;
   const ctx = await contexto();
   const hoy = hoyISO();
   await ponerAlDiaRecurrentes(hoy);
@@ -31,7 +34,8 @@ export default async function Inicio() {
     cuentas(ctx),
     movimientos(ctx, { desde: inicioSerie, hasta }),
     categorias(ctx),
-    metas(ctx, ctx.espacio),
+    // En la vista personal se ven también las metas compartidas.
+    compartido ? metas(ctx, "compartido") : metas(ctx),
     reglasRecurrentes(ctx),
     deudas(ctx, ctx.espacio),
   ]);
@@ -76,7 +80,9 @@ export default async function Inicio() {
       fecha: proximoPago(sumarDias(hoy, 1), d.dia_pago!), descripcion: `Cuota ${d.nombre}`, monto: Math.min(d.cuota_mensual, d.saldo_pendiente),
     })).filter((p) => p.fecha <= limite))
     .sort((a, b) => a.fecha.localeCompare(b.fecha))
-    .slice(0, 6);
+    .slice(0, 8);
+  const cuentasPago = activas.filter((c) => c.tipo !== "meta");
+  const catsGasto = cats.filter((c) => c.tipo === "gasto");
 
   // Aportes de cada persona (solo en compartido) y aportes míos (en personal)
   let aportes: { user_id: string; nombre: string; pagado: number; corresponde: number; traspasos: number }[] = [];
@@ -99,6 +105,9 @@ export default async function Inicio() {
       <Titulo>
         {compartido ? `Nuestro dinero · ${nombreMes(hoy)}` : `Hola, ${ctx.nombre || "de nuevo"} · ${nombreMes(hoy)}`}
       </Titulo>
+
+      {sp.error && <Aviso>{String(sp.error)}</Aviso>}
+      {sp.ok && <Aviso tipo="ok">{sp.ok === "meta" ? "Meta creada." : "Pago programado: aparecerá en próximos pagos y se registrará como gasto en su fecha."}</Aviso>}
 
       {!ctx.hogar && (
         <Link href="/configuracion" className="tarjeta block border-ahorro/30 bg-ahorro-claro text-sm text-ahorro">
@@ -156,7 +165,7 @@ export default async function Inicio() {
       </section>
 
       <section className="grid gap-5 lg:grid-cols-2">
-        <div className="tarjeta">
+        <div id="proximos" className="tarjeta">
           <h2 className="mb-3 flex items-center gap-2 font-semibold"><CalendarClock size={18} /> Próximos pagos (30 días)</h2>
           {proximos.length ? (
             <ul className="divide-y divide-borde text-sm">
@@ -168,11 +177,49 @@ export default async function Inicio() {
               ))}
             </ul>
           ) : (
-            <Vacio>Registra gastos recurrentes (arriendo, servicios…) para verlos aquí.</Vacio>
+            <Vacio>Agrega abajo tus suscripciones, servicios o cuentas por pagar para verlos aquí.</Vacio>
+          )}
+          {cuentasPago.length > 0 && (
+            <details className="mt-3 border-t border-borde pt-3" open={sp.error ? true : undefined}>
+              <summary className="cursor-pointer text-sm font-semibold text-marino">+ Agregar pago (suscripción, servicio, cuenta por pagar)</summary>
+              <form action={crearPagoProgramado} className="mt-3 grid grid-cols-2 gap-2">
+                <input type="hidden" name="espacio" value={ctx.espacio} />
+                <div className="col-span-2"><label className="etiqueta">Qué es</label><input name="descripcion" className="campo" placeholder="Netflix, plan de celular, matrícula…" maxLength={120} required /></div>
+                <div><label className="etiqueta">Valor</label><input name="monto" inputMode="decimal" className="campo" placeholder="45.000" required /></div>
+                <div><label className="etiqueta">Cada cuánto</label>
+                  <select name="frecuencia" className="campo" defaultValue="mensual">
+                    <option value="una_vez">Una sola vez</option>
+                    <option value="semanal">Semanal</option>
+                    <option value="quincenal">Quincenal</option>
+                    <option value="mensual">Mensual</option>
+                    <option value="bimestral">Cada 2 meses</option>
+                    <option value="trimestral">Cada 3 meses</option>
+                    <option value="anual">Anual</option>
+                  </select>
+                </div>
+                <div><label className="etiqueta">Próximo pago</label><input name="fecha" type="date" defaultValue={hoy} className="campo" required /></div>
+                <div><label className="etiqueta">Se paga con</label>
+                  <select name="cuenta" className="campo" required defaultValue={cuentasPago[0].account_id}>
+                    {cuentasPago.map((c) => <option key={c.account_id} value={c.account_id}>{c.nombre}</option>)}
+                  </select>
+                </div>
+                <div className="col-span-2"><label className="etiqueta">Categoría</label>
+                  <select name="categoria" className="campo" defaultValue={catsGasto.find((c) => c.nombre === "Suscripciones")?.id ?? ""}>
+                    <option value="">Sin categoría</option>
+                    {catsGasto.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                  </select>
+                </div>
+                <p className="col-span-2 text-xs text-suave">
+                  Se guarda en {compartido ? "el dinero compartido (se reparte entre los dos)" : "tu dinero personal"}; cambia arriba entre Mi dinero y Compartido.
+                  En cada fecha se registra solo como gasto. Para dejar de pagarlo, dale Detener en {compartido ? "Dinero compartido" : "Mi dinero"}.
+                </p>
+                <button className="boton col-span-2">Agregar pago</button>
+              </form>
+            </details>
           )}
         </div>
-        <div className="tarjeta">
-          <h2 className="mb-3 font-semibold">{compartido ? "Nuestras metas" : "Mis metas"}</h2>
+        <div id="metas" className="tarjeta">
+          <h2 className="mb-3 font-semibold">{compartido ? "Nuestras metas" : "Metas"}</h2>
           {ms.length ? (
             <ul className="space-y-3">
               {ms.map((m) => {
@@ -180,7 +227,7 @@ export default async function Inicio() {
                 return (
                   <li key={m.id}>
                     <div className="mb-1 flex justify-between text-sm">
-                      <span className="font-medium">{m.nombre}</span>
+                      <span className="font-medium">{m.nombre}{!compartido && m.household_id ? <span className="ml-1 text-xs font-normal text-suave">· compartida</span> : null}</span>
                       <span className="cifra text-suave">{String(p.porcentaje).replace(".", ",")} %</span>
                     </div>
                     <Progreso pct={p.porcentaje} />
@@ -193,8 +240,29 @@ export default async function Inicio() {
               })}
             </ul>
           ) : (
-            <Vacio><Link className="font-semibold text-marino" href="/metas">Crea tu primera meta</Link></Vacio>
+            <Vacio>Aún no hay metas. Crea la primera aquí abajo.</Vacio>
           )}
+          <details className="mt-3 border-t border-borde pt-3" open={ms.length === 0 ? true : undefined}>
+            <summary className="cursor-pointer text-sm font-semibold text-marino">+ Nueva meta</summary>
+            <form action={crearMeta} className="mt-3 grid grid-cols-2 gap-2">
+              <input type="hidden" name="volver" value="inicio" />
+              {ctx.miembros.length === 2 && <input type="hidden" name="pct_primero" value={String(ctx.miembros[0].porcentaje_aporte)} />}
+              <div className="col-span-2"><label className="etiqueta">Nombre</label><input name="nombre" className="campo" placeholder="Fondo de emergencia, viaje, trasteo…" maxLength={80} required /></div>
+              <div><label className="etiqueta">Cuánto quieren juntar</label><input name="objetivo" inputMode="decimal" className="campo" placeholder="5.000.000" required /></div>
+              <div><label className="etiqueta">Para cuándo (opcional)</label><input name="fecha_limite" type="date" min={hoy} className="campo" /></div>
+              <div className="col-span-2"><label className="etiqueta">¿De quién?</label>
+                <select name="espacio" className="campo" defaultValue={ctx.hogar ? "compartido" : "personal"}>
+                  {ctx.hogar && <option value="compartido">Compartida (de los dos)</option>}
+                  <option value="personal">Solo mía</option>
+                </select>
+              </div>
+              <p className="col-span-2 text-xs text-suave">
+                {ctx.miembros.length === 2 ? `Las compartidas se reparten ${ctx.miembros.map((m) => `${m.nombre} ${m.porcentaje_aporte} %`).join(" / ")}. ` : ""}
+                Los aportes se hacen en <Link href="/metas" className="underline">Metas de ahorro</Link>.
+              </p>
+              <button className="boton col-span-2">Crear meta</button>
+            </form>
+          </details>
           {compartido && (
             <Link href="/independencia" className="boton-sec mt-4 w-full"><Home size={16} /> Ver plan de independencia</Link>
           )}

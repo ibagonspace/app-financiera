@@ -1,0 +1,42 @@
+// Inicio: programar un pago (suscripción) y crear una meta desde el inicio.
+import { chromium } from "playwright";
+import { mkdirSync } from "node:fs";
+const B = process.env.APP_URL ?? "http://localhost:3000";
+const suf = Date.now().toString(36);
+const out = process.env.CAPTURAS ?? "capturas"; mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ args: ["--no-sandbox"], ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}) });
+const errores = [];
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "es-CO" });
+const p = await ctx.newPage();
+p.on("pageerror", (e) => errores.push(e.message));
+p.on("console", (m) => { if (m.type() === "error") errores.push(m.text()); });
+await p.goto(`${B}/registro`);
+await p.fill("#nombre", "Samuel"); await p.fill("#email", `s.${suf}@prueba.local`); await p.fill("#password", "ClaveSegura123");
+await p.click("button:has-text('Crear cuenta')"); await p.waitForLoadState("networkidle");
+await p.goto(`${B}/`);
+const prox = p.locator("#proximos");
+await prox.locator("summary").click();
+await prox.locator("input[name=descripcion]").fill("Netflix");
+await prox.locator("input[name=monto]").fill("44.900");
+const f = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+await prox.locator("input[name=fecha]").fill(f);
+await prox.locator("button:has-text('Agregar pago')").click(); await p.waitForURL(/ok=pago/);
+console.log("próximos:", (await p.locator("#proximos ul").innerText()).replace(/\n+/g, " | "));
+// una sola vez
+await p.goto(`${B}/`);
+await p.locator("#proximos summary").click();
+await p.locator("#proximos input[name=descripcion]").fill("Matrícula");
+await p.locator("#proximos input[name=monto]").fill("300.000");
+await p.locator("#proximos select[name=frecuencia]").selectOption("una_vez");
+await p.locator("#proximos input[name=fecha]").fill(f);
+await Promise.all([p.waitForURL(/ok=pago/), p.locator("#proximos button:has-text('Agregar pago')").click()]);
+console.log("próximos:", (await p.locator("#proximos ul").innerText()).replace(/\n+/g, " | "));
+// meta
+const metas = p.locator("#metas");
+await metas.locator("input[name=nombre]").fill("Fondo de emergencia");
+await metas.locator("input[name=objetivo]").fill("5.000.000");
+await metas.locator("button:has-text('Crear meta')").click(); await p.waitForURL(/ok=meta/);
+console.log("metas:", (await p.locator("#metas ul").innerText()).replace(/\n+/g, " | "));
+await p.screenshot({ path: `${out}/inicio-movil.png`, fullPage: true });
+console.log("errores:", errores);
+await browser.close();

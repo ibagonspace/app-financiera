@@ -17,9 +17,13 @@ const Meta = z.object({
   fecha_limite: z.string().optional(),
   pct_primero: z.string().optional(),
   es_independencia: z.string().optional(),
+  volver: z.string().optional(),
 });
 
 export async function crearMeta(form: FormData) {
+  // Se puede crear desde el inicio: vuelve ahí con el resultado.
+  const desdeInicio = form.get("volver") === "inicio";
+  const err = (m: string) => redirect(`${desdeInicio ? "/" : "/metas"}?error=${encodeURIComponent(m)}${desdeInicio ? "#metas" : ""}`);
   const r = Meta.safeParse(Object.fromEntries(form));
   if (!r.success) return err(r.error.issues[0].message);
   const d = r.data;
@@ -57,7 +61,7 @@ export async function crearMeta(form: FormData) {
     await sb.from("independence_plans").update({ goal_id: meta.id, fecha_objetivo: fecha }).eq("household_id", ctx.hogar!.id);
   }
   revalidatePath("/", "layout");
-  redirect("/metas?ok=meta");
+  redirect(desdeInicio ? "/?ok=meta#metas" : "/metas?ok=meta");
 }
 
 const Aporte = z.object({
