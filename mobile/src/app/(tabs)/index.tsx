@@ -106,7 +106,7 @@ function Contenido() {
           </Tarjeta>
 
           <Tarjeta>
-            <Subtitulo>Próximos pagos (30 días)</Subtitulo>
+            <Subtitulo>Pagos recurrentes</Subtitulo>
             {vista.resumen.proximos.length ? vista.resumen.proximos.map((p, i) => (
               <View key={i}>
                 {i > 0 && <Separador />}

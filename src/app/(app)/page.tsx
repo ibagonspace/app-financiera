@@ -118,7 +118,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
       <section className="grid gap-5 lg:grid-cols-2">
         <div id="proximos" className="tarjeta">
-          <h2 className="mb-3 flex items-center gap-2 font-semibold"><CalendarClock size={18} /> Próximos pagos (30 días)</h2>
+          <h2 className="mb-3 flex items-center gap-2 font-semibold"><CalendarClock size={18} /> Pagos recurrentes</h2>
           {proximos.length ? (
             <ul className="divide-y divide-borde text-sm">
               {proximos.map((p, i) => (

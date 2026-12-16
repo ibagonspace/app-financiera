@@ -113,16 +113,22 @@ export function resumenInicio(e: EntradaInicio): ResumenInicio {
   return { disponible, ahorros, ingresos, gastos, balance, tasa, totalDeuda, cuotasDeuda, aportadoAlHogar, serie, distribucion, proximos, aportes };
 }
 
-/** Pagos de los próximos 30 días: recurrentes de gasto y cuotas de deudas. */
-export function proximosPagos(hoy: string, reglas: FilaRegla[], deudasVivas: FilaDeuda[], dias = 30, max = 8): PagoProximo[] {
-  const limite = sumarDias(hoy, dias);
+/**
+ * Pagos recurrentes: el próximo pago de cada recurrente de gasto activa (sin
+ * importar si cae dentro de 30 días o más) y la próxima cuota de cada deuda,
+ * ordenados por fecha. Lo de hoy ya se registró solo, así que se cuenta desde mañana.
+ */
+export function proximosPagos(hoy: string, reglas: FilaRegla[], deudasVivas: FilaDeuda[], max = 20): PagoProximo[] {
+  const manana = sumarDias(hoy, 1);
+  const limite = sumarDias(hoy, 400);
   return reglas
     .filter((r) => r.tipo === "gasto")
-    .flatMap((r) => ocurrencias(r.fecha_inicio, r.frecuencia as Frecuencia, sumarDias(hoy, 1), limite, r.fecha_fin)
+    .flatMap((r) => ocurrencias(r.fecha_inicio, r.frecuencia as Frecuencia, manana, limite, r.fecha_fin)
+      .slice(0, 1)
       .map((f) => ({ fecha: f, descripcion: r.descripcion, monto: r.monto })))
     .concat(deudasVivas.filter((d) => d.dia_pago && d.cuota_mensual > 0).map((d) => ({
-      fecha: proximoPago(sumarDias(hoy, 1), d.dia_pago!), descripcion: `Cuota ${d.nombre}`, monto: Math.min(d.cuota_mensual, d.saldo_pendiente),
-    })).filter((p) => p.fecha <= limite))
+      fecha: proximoPago(manana, d.dia_pago!), descripcion: `Cuota ${d.nombre}`, monto: Math.min(d.cuota_mensual, d.saldo_pendiente),
+    })))
     .sort((a, b) => a.fecha.localeCompare(b.fecha))
     .slice(0, max);
 }
