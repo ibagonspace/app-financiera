@@ -46,6 +46,25 @@ Escanear el QR con la cámara del iPhone → se abre en Expo Go.
 - Costo: 0.
 - Limitaciones: el PC tiene que estar encendido para abrirla la primera vez de cada sesión; el ícono y la pantalla de inicio propios no se ven (Expo Go muestra los suyos). El modo sin internet sí funciona una vez cargada.
 
+## 3b. Opción elegida (16-dic-2026) — Expo Go + EAS Update, sin depender del PC
+
+- Proyecto Expo: `@smendez94987s-team/buckme` (id `5e912470-78e3-4ad2-97f2-c9d673e3b1bb`), canal y rama `production`.
+- `app.json` usa `runtimeVersion: "exposdk:58.0.0"` para que Expo Go acepte la actualización. **Para TestFlight** hay que cambiarlo a un runtime propio (p. ej. `{"policy": "appVersion"}`).
+- Enlace para Expo Go: `exp://u.expo.dev/5e912470-78e3-4ad2-97f2-c9d673e3b1bb?channel-name=production` (QR en `/ios/instalar/qr-buckme.png` de los archivos del proyecto).
+- Publicar una nueva versión (las claves de producción van por variables de entorno, no en archivos):
+
+```bash
+cd mobile
+mv .env.local /tmp/env.local.bak   # para no mezclar con la Supabase local
+EXPO_PUBLIC_SUPABASE_URL=https://qwvodtoevkvkcyjvraiw.supabase.co \
+EXPO_PUBLIC_SUPABASE_KEY=sb_publishable_... \
+EXPO_PUBLIC_SITIO_URL=https://app-financiera-flame.vercel.app \
+eas update --branch production --environment production --platform ios --message "..."
+mv /tmp/env.local.bak .env.local
+```
+
+- Ícono en la pantalla de inicio: app Atajos → nuevo atajo → acción "Abrir URL" con el enlace de arriba → Compartir → "Añadir a pantalla de inicio", nombre "Buckme" e imagen `icono-buckme.png`.
+
 ## 4. Opción B — TestFlight (app instalada de verdad)
 
 Requiere **Apple Developer Program: 99 USD/año** y una cuenta gratuita de Expo (EAS). No hace falta Mac: EAS compila en la nube.

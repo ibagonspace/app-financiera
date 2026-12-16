@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Buckme",
-    "slug": "independencia-financiera",
+    "slug": "buckme",
     "scheme": "independencia",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -46,6 +46,16 @@
     ],
     "experiments": {
       "typedRoutes": false
-    }
+    },
+    "owner": "smendez94987s-team",
+    "updates": {
+      "url": "https://u.expo.dev/5e912470-78e3-4ad2-97f2-c9d673e3b1bb"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "5e912470-78e3-4ad2-97f2-c9d673e3b1bb"
+      }
+    },
+    "runtimeVersion": "exposdk:58.0.0"
   }
 }
