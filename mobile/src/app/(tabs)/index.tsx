@@ -30,6 +30,12 @@ function Contenido() {
     : { disponible: 0, ingresos: 0, gastos: 0 });
   const hogar = ctx!.espacio === "compartido" && vista ? hogarTotal : null;
   const compartido = ctx!.espacio === "compartido";
+  // En Compartido, ingresos, gastos y balance del mes son los de los dos
+  // (cuentas personales de cada uno + cuentas compartidas).
+  const ing = hogar ? hogar.ingresosTotal : vista?.resumen.ingresos ?? 0;
+  const gas = hogar ? hogar.gastosTotal : vista?.resumen.gastos ?? 0;
+  const bal = hogar ? hogar.balanceTotal : vista?.resumen.balance ?? 0;
+  const tasa = hogar ? (ing > 0 ? Math.round((bal / ing) * 1000) / 10 : null) : vista?.resumen.tasa ?? null;
   const titulo = compartido ? `Nuestro dinero · ${nombreMes(hoy)}` : `Hola, ${ctx!.nombre || "de nuevo"} · ${nombreMes(hoy)}`;
 
   return (
@@ -53,11 +59,11 @@ function Contenido() {
             extra={hogar ? <DetalleTarjetaHogar p={hogar} /> : undefined}
             onPress={() => router.push({ pathname: "/dinero", params: { espacio: ctx!.espacio } })} />
           <Rejilla>
-            <Indicador titulo="Ingresos del mes" valor={vista.resumen.ingresos} tono="bueno" />
-            <Indicador titulo="Gastos del mes" valor={vista.resumen.gastos} tono="malo" />
+            <Indicador titulo="Ingresos del mes" valor={ing} tono="bueno" nota={hogar ? "De los dos" : undefined} />
+            <Indicador titulo="Gastos del mes" valor={gas} tono="malo" nota={hogar ? "De los dos" : undefined} />
             <Indicador
-              titulo="Balance del mes" valor={vista.resumen.balance} tono={vista.resumen.balance < 0 ? "malo" : "bueno"}
-              nota={vista.resumen.tasa === null ? "Sin ingresos registrados" : `Ahorro: ${String(vista.resumen.tasa).replace(".", ",")} % de los ingresos`}
+              titulo="Balance del mes" valor={bal} tono={bal < 0 ? "malo" : "bueno"}
+              nota={tasa === null ? "Sin ingresos registrados" : `Ahorro: ${String(tasa).replace(".", ",")} % de los ingresos`}
             />
             <Indicador titulo={compartido ? "Ahorro conjunto" : "Ahorros"} valor={vista.resumen.ahorros} tono="ahorro" nota="Cuentas de ahorro y metas" />
             <Indicador

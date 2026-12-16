@@ -39,6 +39,12 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   });
   const { disponible, ahorros, ingresos, gastos, balance, tasa, totalDeuda, cuotasDeuda, serie, distribucion, proximos, aportes, aportadoAlHogar } = r;
   const presupuesto = totalesHogar ? presupuestoHogar(totalesHogar, { disponible, ingresos, gastos: salidasDelMes(movs, ctas, desde, hasta) }, ctx.userId) : null;
+  // En Compartido, ingresos, gastos y balance del mes son los de los dos
+  // (cuentas personales de cada uno + cuentas compartidas).
+  const ing = presupuesto ? presupuesto.ingresosTotal : ingresos;
+  const gas = presupuesto ? presupuesto.gastosTotal : gastos;
+  const bal = presupuesto ? presupuesto.balanceTotal : balance;
+  const tas = presupuesto ? (ing > 0 ? Math.round((bal / ing) * 1000) / 10 : null) : tasa;
   const activas = ctas.filter((c) => !c.archivada);
   const cuentasPago = activas.filter((c) => c.tipo !== "meta");
   const catsGasto = cats.filter((c) => c.tipo === "gasto");
@@ -62,11 +68,11 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Indicador titulo="Saldo disponible" valor={disponible} tono={disponible < 0 ? "malo" : "neutro"} nota="Cuentas de uso diario" />
-        <Indicador titulo="Ingresos del mes" valor={ingresos} tono="bueno" />
-        <Indicador titulo="Gastos del mes" valor={gastos} tono="malo" />
+        <Indicador titulo="Ingresos del mes" valor={ing} tono="bueno" nota={presupuesto ? "De los dos" : undefined} />
+        <Indicador titulo="Gastos del mes" valor={gas} tono="malo" nota={presupuesto ? "De los dos" : undefined} />
         <Indicador
-          titulo="Balance del mes" valor={balance} tono={balance < 0 ? "malo" : "bueno"}
-          nota={tasa === null ? "Sin ingresos registrados" : `Ahorro: ${String(tasa).replace(".", ",")} % de los ingresos`}
+          titulo="Balance del mes" valor={bal} tono={bal < 0 ? "malo" : "bueno"}
+          nota={tas === null ? "Sin ingresos registrados" : `Ahorro: ${String(tas).replace(".", ",")} % de los ingresos`}
         />
         <Indicador titulo={compartido ? "Ahorro conjunto" : "Ahorros"} valor={ahorros} tono="ahorro" nota="Cuentas de ahorro y metas" />
         <Indicador
