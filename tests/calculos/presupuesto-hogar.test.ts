@@ -29,3 +29,12 @@ describe("presupuestoHogar", () => {
     expect(presupuestoHogar([{ ...yo, ingresos: 0 }], { disponible: 0, ingresos: 0, gastos: 0 }, "s").usado).toBeNull();
   });
 });
+
+describe("partes del total", () => {
+  it("da el % de cada uno sin montos, y null si no comparte", () => {
+    const p = presupuestoHogar([yo, ella], comun, "s");
+    expect(p.partes.map((x) => x.pct)).toEqual([58.8, 29.4, 11.8]);
+    const q = presupuestoHogar([yo, { ...ella, disponible: null, ingresos: null, gastos: null }], { ...comun, disponible: -100 }, "s");
+    expect(q.partes.map((x) => x.pct)).toEqual([100, null, 0]);
+  });
+});

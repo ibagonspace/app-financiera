@@ -11,7 +11,7 @@ import { SelectorEspacio } from "../../ui/espacio";
 import { DistribucionGastos, IngresosVsGastos } from "../../ui/graficos";
 import { C } from "../../ui/tema";
 import { NuevaMeta } from "../metas";
-import { PresupuestoHogar } from "../../ui/presupuesto";
+import { DetalleTarjetaHogar, usePresupuestoHogar } from "../../ui/presupuesto";
 
 export default function Inicio() {
   const { ctx } = useSesion();
@@ -23,6 +23,9 @@ function Contenido() {
   const { ctx, sincronizar } = useSesion();
   const { vista, hoy, isFetching, error } = useInicio();
   const [avisoMeta, setAvisoMeta] = useState<string | null>(null);
+  // En Compartido la tarjeta negra muestra el total de los dos (solo totales y %).
+  const hogarTotal = usePresupuestoHogar(vista ? vista.resumen : { disponible: 0, ingresos: 0, gastos: 0 });
+  const hogar = ctx!.espacio === "compartido" && vista ? hogarTotal : null;
   const compartido = ctx!.espacio === "compartido";
   const titulo = compartido ? `Nuestro dinero · ${nombreMes(hoy)}` : `Hola, ${ctx!.nombre || "de nuevo"} · ${nombreMes(hoy)}`;
 
@@ -41,7 +44,10 @@ function Contenido() {
       {!vista ? <Cargando /> : (
         <>
           {/* Mismo orden que la web: el saldo disponible va primero (como tarjeta Buckme). */}
-          <TarjetaSaldo valor={vista.resumen.disponible} etiqueta="Saldo disponible"
+          <TarjetaSaldo
+            valor={hogar ? hogar.disponibleTotal : vista.resumen.disponible}
+            etiqueta={hogar ? "Disponible de los dos" : "Saldo disponible"}
+            extra={hogar ? <DetalleTarjetaHogar p={hogar} /> : undefined}
             onPress={() => router.push({ pathname: "/dinero", params: { espacio: ctx!.espacio } })} />
           <Rejilla>
             <Indicador titulo="Ingresos del mes" valor={vista.resumen.ingresos} tono="bueno" />
@@ -57,10 +63,6 @@ function Contenido() {
             />
             {!compartido && ctx!.hogar && <Indicador titulo="Aporté a lo compartido" valor={vista.resumen.aportadoAlHogar} nota="Traspasos este mes" />}
           </Rejilla>
-
-          {compartido && ctx!.hogar && (
-            <PresupuestoHogar compartido={{ disponible: vista.resumen.disponible, ingresos: vista.resumen.ingresos, gastos: vista.resumen.gastos }} />
-          )}
 
           {compartido && (
             <Tarjeta>

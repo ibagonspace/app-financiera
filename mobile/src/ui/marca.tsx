@@ -90,7 +90,7 @@ export function BarraSuperior({ nombres }: { nombres: string[] }) {
 }
 
 /** Tarjeta negra con el saldo grande. */
-export function TarjetaSaldo({ valor, etiqueta, onPress }: { valor: number; etiqueta: string; onPress?: () => void }) {
+export function TarjetaSaldo({ valor, etiqueta, onPress, extra }: { valor: number; etiqueta: string; onPress?: () => void; extra?: ReactNode }) {
   return (
     <Pressable onPress={onPress} style={{ borderRadius: 24, borderWidth: 2, borderColor: "#5B4BD6", backgroundColor: C.negro, padding: 18, gap: 10, overflow: "hidden" }}>
       <Svg width={260} height={180} style={{ position: "absolute", right: -30, top: -20, opacity: 0.35 }}>
@@ -106,6 +106,7 @@ export function TarjetaSaldo({ valor, etiqueta, onPress }: { valor: number; etiq
       <Text testID="saldo-tarjeta" style={{ color: valor < 0 ? "#FF8DA1" : C.blanco, fontSize: 40, fontWeight: "900", textAlign: "right", fontVariant: ["tabular-nums"] }} adjustsFontSizeToFit numberOfLines={1}>
         {valor < 0 ? "−" : ""}{formatear(Math.abs(valor))}
       </Text>
+      {extra}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1.5, borderColor: "#BDB8CC", borderRadius: 20, paddingVertical: 7, paddingHorizontal: 12 }}>
         <Ionicons name="card-outline" size={18} color={C.blanco} />
         <Text style={{ color: C.blanco, fontSize: 16, fontWeight: "600" }}>{etiqueta}</Text>

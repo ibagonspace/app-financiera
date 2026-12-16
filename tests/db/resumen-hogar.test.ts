@@ -1,7 +1,6 @@
-// Presupuesto total del hogar: cada uno ve solo totales de su pareja, y solo
-// si ella decidió compartirlos.
+// Total del hogar: cada uno ve los totales de su pareja (automático),
+// pero nunca sus cuentas ni movimientos.
 import { beforeAll, describe, expect, it } from "vitest";
-import { compartirMisTotales, type Contexto } from "../../src/lib/nucleo";
 import { crearUsuario, ok, type Cliente } from "./helpers";
 
 const sufijo = Date.now().toString(36) + "rh";
@@ -13,7 +12,6 @@ const hoy = new Date().toISOString().slice(0, 10);
 const desde = hoy.slice(0, 8) + "01";
 const hasta = hoy.slice(0, 8) + "28";
 
-const ctxDe = (u: { id: string }) => ({ userId: u.id, hogar: { id: hogar, nombre: "Hogar" } }) as unknown as Contexto;
 const resumen = async (c: Cliente) => ok(await c.rpc("resumen_hogar", { p_desde: desde, p_hasta: hasta })) as {
   user_id: string; nombre: string; comparte_saldo: boolean; disponible: number | null; ingresos: number | null; gastos: number | null;
 }[];
@@ -37,7 +35,7 @@ beforeAll(async () => {
 }, 60_000);
 
 describe("resumen_hogar", () => {
-  it("sin compartir: cada uno ve sus totales y de la pareja solo el nombre", async () => {
+  it("los dos ven los totales del otro sin pedir permiso, pero no sus cuentas", async () => {
     const r = await resumen(samuel.c);
     expect(r).toHaveLength(2);
     const yo = r.find((p) => p.user_id === samuel.id)!;
@@ -45,33 +43,18 @@ describe("resumen_hogar", () => {
     expect(Number(yo.disponible)).toBe(200000);
     expect(Number(yo.ingresos)).toBe(800000);
     expect(Number(yo.gastos)).toBe(100000);
-    expect(yo.comparte_saldo).toBe(false);
     expect(ella.nombre).toBe("Laura");
-    expect(ella.disponible).toBeNull();
-    expect(ella.ingresos).toBeNull();
-  });
-
-  it("al compartir, la pareja ve solo los totales; al quitarlo deja de verlos", async () => {
-    await compartirMisTotales(laura.c, ctxDe(laura), true);
-    await compartirMisTotales(laura.c, ctxDe(laura), true); // dos veces no falla
-    let ella = (await resumen(samuel.c)).find((p) => p.user_id === laura.id)!;
     expect(Number(ella.disponible)).toBe(200000);
     expect(Number(ella.ingresos)).toBe(200000);
     expect(Number(ella.gastos)).toBe(0);
-    // Sus cuentas siguen privadas.
-    const ctas = ok(await samuel.c.from("accounts").select("id").eq("owner_user_id", laura.id));
-    expect(ctas).toHaveLength(0);
-    await compartirMisTotales(laura.c, ctxDe(laura), false);
-    ella = (await resumen(samuel.c)).find((p) => p.user_id === laura.id)!;
-    expect(ella.disponible).toBeNull();
+    const desdeLaura = (await resumen(laura.c)).find((p) => p.user_id === samuel.id)!;
+    expect(Number(desdeLaura.disponible)).toBe(200000);
+    // Sus cuentas y movimientos siguen privados.
+    expect(ok(await samuel.c.from("accounts").select("id").eq("owner_user_id", laura.id))).toHaveLength(0);
+    expect(ok(await samuel.c.from("transactions").select("id").eq("owner_user_id", laura.id))).toHaveLength(0);
   });
 
   it("alguien de fuera del hogar no recibe nada", async () => {
     expect(await resumen(intruso.c)).toHaveLength(0);
-  });
-
-  it("nadie puede compartir en nombre de otro", async () => {
-    const r = await samuel.c.from("sharing_grants").insert({ owner_user_id: laura.id, household_id: hogar, tipo: "saldo_total" });
-    expect(r.error).toBeTruthy();
   });
 });

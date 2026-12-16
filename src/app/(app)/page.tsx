@@ -50,13 +50,15 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       </Titulo>
 
       {sp.error && <Aviso>{String(sp.error)}</Aviso>}
-      {sp.ok && <Aviso tipo="ok">{sp.ok === "meta" ? "Meta creada." : sp.ok === "comparto" ? "Listo: tu pareja ya ve tu disponible y tu balance del mes (solo los totales)." : sp.ok === "nocomparto" ? "Dejaste de compartir tus totales." : "Pago programado: aparecerá en próximos pagos y se registrará como gasto en su fecha."}</Aviso>}
+      {sp.ok && <Aviso tipo="ok">{sp.ok === "meta" ? "Meta creada." : "Pago programado: aparecerá en próximos pagos y se registrará como gasto en su fecha."}</Aviso>}
 
       {!ctx.hogar && (
         <Link href="/configuracion" className="tarjeta block border-ahorro/30 bg-ahorro-claro text-sm text-ahorro">
           Crea el espacio compartido e invita a tu pareja para registrar gastos comunes y metas conjuntas →
         </Link>
       )}
+
+      {presupuesto && <PresupuestoHogar p={presupuesto} />}
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Indicador titulo="Saldo disponible" valor={disponible} tono={disponible < 0 ? "malo" : "neutro"} nota="Cuentas de uso diario" />
@@ -73,8 +75,6 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
         />
         {!compartido && ctx.hogar && <Indicador titulo="Aporté a lo compartido" valor={aportadoAlHogar} nota="Traspasos este mes" />}
       </section>
-
-      {presupuesto && <PresupuestoHogar p={presupuesto} compartido={{ ingresos, gastos }} />}
 
       {compartido && (
         <section className="tarjeta">

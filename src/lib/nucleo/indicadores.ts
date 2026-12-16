@@ -199,6 +199,8 @@ export interface PresupuestoHogar {
   /** ¿Falta alguien por compartir? */
   incompleto: boolean;
   yoComparto: boolean;
+  /** Qué parte del total pone cada uno (y el fondo común), en %. Sin montos. */
+  partes: { nombre: string; pct: number | null }[];
 }
 
 /**
@@ -223,7 +225,14 @@ export function presupuestoHogar(
   const yoP = personas.find((p) => p.user_id === yo);
   // Lo que veo de mí siempre llega; "yoComparto" es si mi pareja también lo ve.
   const yoComparto = !!yoP && yoP.comparte_saldo && yoP.comparte_resumen;
+  const positivos = sumar([compartido.disponible, ...lista.map((p) => p.disponible ?? 0)].map((v) => Math.max(v, 0)));
+  const pct = (v: number | null) => (v === null ? null : positivos > 0 ? Math.round((Math.max(v, 0) / positivos) * 1000) / 10 : 0);
+  const partes = [
+    ...lista.map((p) => ({ nombre: p.esYo ? `${p.nombre} (tú)` : p.nombre, pct: pct(p.disponible) })),
+    { nombre: "Fondo común", pct: pct(compartido.disponible) },
+  ];
   return {
+    partes,
     disponibleTotal,
     fondoComun: compartido.disponible,
     ingresosTotal, gastosTotal,
