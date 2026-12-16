@@ -1,8 +1,9 @@
 // Metas de ahorro: progreso, aporte mensual por persona, aportes y retiros
 // (sin internet también), crear metas y archivarlas.
 import { useState } from "react";
+import { useLocalSearchParams } from "expo-router";
 import { Alert, Platform, Pressable, Switch, Text, View } from "react-native";
-import { fechaCorta, hoyISO, leerMonto, progresoMeta, type Espacio } from "../compartido";
+import { fechaCorta, formatear, hoyISO, leerMonto, progresoMeta, type Espacio } from "../compartido";
 import { encolar, nuevoId } from "../lib/cola";
 import { useMetas } from "../lib/datos";
 import { useCtx, useSesion } from "../lib/sesion";
@@ -24,7 +25,9 @@ function Contenido() {
   const { sincronizar, enLinea } = useSesion();
   const qc = useQueryClient();
   const { vista, isFetching } = useMetas();
-  const [abierta, setAbierta] = useState<string | null>(null);
+  // Desde el Inicio se puede llegar con una meta ya abierta para aportar.
+  const { abrir } = useLocalSearchParams<{ abrir?: string }>();
+  const [abierta, setAbierta] = useState<string | null>(abrir ?? null);
   const [aviso, setAviso] = useState<{ ok: boolean; t: string } | null>(null);
   const hoy = hoyISO();
   const nombre = new Map(ctx.miembros.map((m) => [m.user_id, m.nombre]));
@@ -55,9 +58,11 @@ function Contenido() {
             const ap = vista.aportes.filter((a) => a.goal_id === m.id);
             const hist = vista.historial.filter((h) => h.to_account_id === m.account_id).slice(0, 5);
             const compartida = !!m.household_id;
+            // En una meta compartida el fondo común va primero y queda elegido:
+            // así el progreso se guarda con el dinero de los dos.
             const origenes = [
+              ...(compartida ? vista.comunes.filter((c) => !["meta", "tarjeta"].includes(c.tipo) && !c.archivada).map((c) => ({ v: c.account_id, t: `${c.nombre} (${formatear(c.saldo)})` })) : []),
               ...vista.mias.filter((c) => !["meta", "tarjeta"].includes(c.tipo) && !c.archivada).map((c) => ({ v: c.account_id, t: `${c.nombre} (mía)` })),
-              ...(compartida ? vista.comunes.filter((c) => !["meta", "tarjeta"].includes(c.tipo) && !c.archivada).map((c) => ({ v: c.account_id, t: `${c.nombre} (compartida)` })) : []),
             ];
             return (
               <Tarjeta key={m.id}>

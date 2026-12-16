@@ -110,10 +110,15 @@ function Contenido() {
                     <Text style={e.nota}>{String(p.porcentaje).replace(".", ",")} %</Text>
                   </View>
                   <Progreso pct={p.porcentaje} />
-                  <Text style={e.nota}>
-                    <Cifra c={m.acumulado} estilo={e.nota} /> de <Cifra c={m.monto_objetivo} estilo={e.nota} />
-                    {p.aporteMensual ? <> · ahorrar <Cifra c={p.aporteMensual} estilo={e.nota} />/mes</> : null}
-                  </Text>
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                    <Text style={[e.nota, { flex: 1 }]}>
+                      <Cifra c={m.acumulado} estilo={e.nota} /> de <Cifra c={m.monto_objetivo} estilo={e.nota} />
+                      {p.aporteMensual ? <> · ahorrar <Cifra c={p.aporteMensual} estilo={e.nota} />/mes</> : null}
+                    </Text>
+                    <Pressable onPress={() => router.push({ pathname: "/metas", params: { abrir: m.id } })} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Aportar a ${m.nombre}`}>
+                      <Text style={{ color: C.violeta, fontWeight: "700" }}>+ Aportar</Text>
+                    </Pressable>
+                  </View>
                 </Pressable>
               );
             }) : <Vacio>Aún no hay metas.</Vacio>}

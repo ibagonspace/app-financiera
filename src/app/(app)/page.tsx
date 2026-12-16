@@ -174,6 +174,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
                     <p className="mt-1 text-xs text-suave">
                       <Cifra c={m.acumulado} /> de <Cifra c={m.monto_objetivo} />
                       {p.aporteMensual ? <> · ahorrar <Cifra c={p.aporteMensual} />/mes</> : null}
+                      <Link href={`/metas#meta-${m.id}`} className="ml-2 font-semibold text-marino">+ Aportar</Link>
                     </p>
                   </li>
                 );
