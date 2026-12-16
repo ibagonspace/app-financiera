@@ -6,7 +6,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import {
   categorias, cuentas, datosFlujo, deudas, detalleMetas, hoyISO, metas, misAportes, movimientos, pagosDeudas,
   ponerAlDiaRecurrentes, rangoInicio, rangoMes, reglasRecurrentes, repartosDelHogar, resumenDinero, resumenInicio,
-  cuentasDiarias, resumenHogar, type Contexto, type Espacio, type FilaCuenta, type FilaMeta, type FilaMovimiento, type FiltrosMovimientos,
+  cuentasDiarias, resumenHogar, serieHogar, type Contexto, type Espacio, type FilaCuenta, type FilaMeta, type FilaMovimiento, type FiltrosMovimientos,
 } from "../compartido";
 import { leerCola, suscribirCola, type EnCola } from "./cola";
 import { useCtx } from "./sesion";
@@ -266,5 +266,16 @@ export function useResumenHogar(activo: boolean) {
       const { desde, hasta } = rangoMes(hoy);
       return resumenHogar(supabase, desde, hasta);
     },
+  });
+}
+
+/** Ingresos y salidas de los dos, últimos 6 meses (para la gráfica de Compartido). */
+export function useSerieHogar(activo: boolean) {
+  const ctx = useCtx();
+  const hoy = hoyISO();
+  return useQuery({
+    queryKey: ["serieHogar", ctx.userId, ctx.hogar?.id, hoy],
+    enabled: activo && !!ctx.hogar,
+    queryFn: () => serieHogar(supabase, hoy),
   });
 }

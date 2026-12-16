@@ -257,3 +257,12 @@ export function salidasDelMes(movs: FilaMovimiento[], ctas: FilaCuenta[], desde:
     && (m.tipo === "gasto" || (m.tipo === "traspaso" && !!m.to_account_id && tipo.get(m.to_account_id) === "tarjeta")))
     .map((m) => m.monto));
 }
+
+/** Suma mes a mes dos series de ingresos y gastos (mismos meses, mismo orden). */
+export function sumarSeries(
+  a: { mes: string; ingresos: number; gastos: number }[],
+  b: { mes: string; ingresos: number; gastos: number }[] | null | undefined,
+) {
+  if (!b) return a;
+  return a.map((x, i) => ({ mes: x.mes, ingresos: x.ingresos + (b[i]?.ingresos ?? 0), gastos: x.gastos + (b[i]?.gastos ?? 0) }));
+}

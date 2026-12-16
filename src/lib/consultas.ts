@@ -24,3 +24,4 @@ export const deudas = async (ctx: Contexto, espacio?: Espacio) => n.deudas(await
 export const pagosDeudas = async () => n.pagosDeudas(await supabaseServidor());
 export const datosFlujo = async (ids: string[], hasta: string) => n.datosFlujo(await supabaseServidor(), ids, hasta);
 export const resumenHogar = async (desde: string, hasta: string) => n.resumenHogar(await supabaseServidor(), desde, hasta);
+export const serieHogar = async (hoy: string) => n.serieHogar(await supabaseServidor(), hoy);

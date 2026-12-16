@@ -2,10 +2,10 @@ import Link from "next/link";
 import { CalendarClock, Home } from "lucide-react";
 import { contexto, fechaCorta, hoyISO, nombreMes } from "@/lib/datos";
 import {
-  categorias, cuentas, deudas, metas, misAportes, movimientos, ponerAlDiaRecurrentes, reglasRecurrentes, repartosDelHogar, resumenHogar,
+  categorias, cuentas, deudas, metas, misAportes, movimientos, ponerAlDiaRecurrentes, reglasRecurrentes, repartosDelHogar, resumenHogar, serieHogar,
 } from "@/lib/consultas";
 import { progresoMeta } from "@/lib/finanzas";
-import { presupuestoHogar, rangoInicio, resumenInicio, salidasDelMes } from "@/lib/nucleo";
+import { presupuestoHogar, rangoInicio, resumenInicio, salidasDelMes, sumarSeries } from "@/lib/nucleo";
 import { PresupuestoHogar } from "@/components/PresupuestoHogar";
 import { Aviso, Cifra, Indicador, Progreso, Titulo, Vacio } from "@/components/ui";
 import { crearPagoProgramado } from "./acciones-inicio";
@@ -20,7 +20,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const compartido = ctx.espacio === "compartido";
   const { desde, hasta, inicioSerie } = rangoInicio(hoy);
 
-  const [ctas, movs, cats, ms, reglas, dds, repsMes, misAportesMes, totalesHogar] = await Promise.all([
+  const [ctas, movs, cats, ms, reglas, dds, repsMes, misAportesMes, totalesHogar, serieDeLosDos] = await Promise.all([
     cuentas(ctx),
     movimientos(ctx, { desde: inicioSerie, hasta }),
     categorias(ctx),
@@ -31,6 +31,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     compartido && ctx.hogar ? repartosDelHogar(ctx.hogar.id, desde, hasta) : Promise.resolve([]),
     compartido ? Promise.resolve([]) : misAportes(ctx, desde, hasta),
     compartido && ctx.hogar ? resumenHogar(desde, hasta) : Promise.resolve(null),
+    compartido && ctx.hogar ? serieHogar(hoy) : Promise.resolve(null),
   ]);
   // Mismos indicadores que la app iOS (src/lib/nucleo/indicadores.ts).
   const r = resumenInicio({
@@ -107,7 +108,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       <section className="grid gap-5 lg:grid-cols-2">
         <div className="tarjeta">
           <h2 className="mb-2 font-semibold">Ingresos y gastos, últimos 6 meses</h2>
-          {movs.length ? <IngresosVsGastos datos={serie} /> : <Vacio>Aún no hay movimientos registrados.</Vacio>}
+          {movs.length ? <IngresosVsGastos datos={sumarSeries(serie, serieDeLosDos)} /> : <Vacio>Aún no hay movimientos registrados.</Vacio>}
         </div>
         <div className="tarjeta">
           <h2 className="mb-2 font-semibold">¿En qué se va el dinero este mes?</h2>

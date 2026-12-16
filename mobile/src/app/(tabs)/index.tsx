@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
-import { fechaCorta, nombreMes, progresoMeta, rangoMes, salidasDelMes } from "../../compartido";
-import { useInicio } from "../../lib/datos";
+import { fechaCorta, nombreMes, progresoMeta, rangoMes, salidasDelMes, sumarSeries } from "../../compartido";
+import { useInicio, useSerieHogar } from "../../lib/datos";
 import { useSesion } from "../../lib/sesion";
 import { Aviso, Cargando, Cifra, Fila, Indicador, Pantalla, Progreso, Rejilla, Separador, Subtitulo, Tarjeta, Titulo, Vacio, e } from "../../ui/base";
 import { BarraSuperior, TarjetaSaldo } from "../../ui/marca";
@@ -30,6 +30,7 @@ function Contenido() {
     : { disponible: 0, ingresos: 0, gastos: 0 });
   const hogar = ctx!.espacio === "compartido" && vista ? hogarTotal : null;
   const compartido = ctx!.espacio === "compartido";
+  const serieDosQ = useSerieHogar(compartido);
   // En Compartido, ingresos, gastos y balance del mes son los de los dos
   // (cuentas personales de cada uno + cuentas compartidas).
   const ing = hogar ? hogar.ingresosTotal : vista?.resumen.ingresos ?? 0;
@@ -97,7 +98,7 @@ function Contenido() {
 
           <Tarjeta>
             <Subtitulo>Ingresos y gastos, últimos 6 meses</Subtitulo>
-            {vista.movs.length ? <IngresosVsGastos datos={vista.resumen.serie} /> : <Vacio>Aún no hay movimientos registrados.</Vacio>}
+            {vista.movs.length || serieDosQ.data ? <IngresosVsGastos datos={compartido ? sumarSeries(vista.resumen.serie, serieDosQ.data) : vista.resumen.serie} /> : <Vacio>Aún no hay movimientos registrados.</Vacio>}
           </Tarjeta>
           <Tarjeta>
             <Subtitulo>¿En qué se va el dinero este mes?</Subtitulo>

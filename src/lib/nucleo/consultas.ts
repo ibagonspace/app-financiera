@@ -1,5 +1,6 @@
 // Lecturas a Supabase, iguales para la web y la app iOS. RLS aplica siempre.
 import { ambito } from "./contexto";
+import { mesAnterior, nombreMes, rangoMes } from "./fechas";
 import type {
   Cliente, Contexto, Espacio, FilaCategoria, FilaCuenta, FilaDeuda, FilaMeta, FilaMovimiento, FilaRegla, FilaReparto,
 } from "./tipos";
@@ -178,6 +179,20 @@ export async function resumenHogar(sb: Cliente, desde: string, hasta: string): P
     disponible: p.disponible === null ? null : Number(p.disponible),
     ingresos: p.ingresos === null ? null : Number(p.ingresos),
     gastos: p.gastos === null ? null : Number(p.gastos),
+  }));
+}
+
+/**
+ * Ingresos y salidas de las cuentas personales de los dos, mes a mes (últimos
+ * 6 meses, del más viejo al actual). Solo totales, vía resumen_hogar.
+ */
+export async function serieHogar(sb: Cliente, hoy: string): Promise<{ mes: string; ingresos: number; gastos: number }[]> {
+  const meses = Array.from({ length: 6 }, (_, i) => rangoMes(mesAnterior(hoy, 5 - i)));
+  const filas = await Promise.all(meses.map((r) => resumenHogar(sb, r.desde, r.hasta)));
+  return meses.map((r, i) => ({
+    mes: nombreMes(r.desde),
+    ingresos: filas[i].reduce((s, p) => s + (p.ingresos ?? 0), 0),
+    gastos: filas[i].reduce((s, p) => s + (p.gastos ?? 0), 0),
   }));
 }
 
