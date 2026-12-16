@@ -66,7 +66,9 @@ export function resumenInicio(e: EntradaInicio): ResumenInicio {
 
   const delMes = e.movimientos.filter((m) => m.fecha >= desde && m.fecha <= hasta);
   const ingresos = sumar(delMes.filter((m) => m.tipo === "ingreso").map((m) => m.monto));
-  const gastos = sumar(delMes.filter((m) => m.tipo === "gasto").map((m) => m.monto));
+  // Egresos = lo que salió de las cuentas: gastos fuera de tarjeta + pagos a
+  // tarjetas y deudas (las compras con tarjeta cuentan cuando se paga la tarjeta).
+  const gastos = salidasDelMes(e.movimientos, e.cuentas, desde, hasta);
   const balance = capacidadDeAhorro(ingresos, gastos);
   const tasa = tasaDeAhorro(ingresos, balance);
 
@@ -76,7 +78,7 @@ export function resumenInicio(e: EntradaInicio): ResumenInicio {
     return {
       mes: nombreMes(r.desde),
       ingresos: sumar(del.filter((m) => m.tipo === "ingreso").map((m) => m.monto)),
-      gastos: sumar(del.filter((m) => m.tipo === "gasto").map((m) => m.monto)),
+      gastos: salidasDelMes(del, e.cuentas, r.desde, r.hasta),
     };
   });
 
