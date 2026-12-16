@@ -2,21 +2,13 @@
 import { useMemo, useState, useTransition } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import {
-  ESCENARIOS, aCentavos, formatear, simularIndependencia, type ItemPlan, type PersonaPlan, type Supuestos,
+  ESCENARIOS, aCentavos, formatear, simularIndependencia, type Supuestos,
 } from "@/lib/finanzas";
 import { guardarPlan } from "@/app/(app)/independencia/acciones";
 
-type Item = ItemPlan & { tipo: "inicial" | "mensual" };
-type DatosPersona = Omit<PersonaPlan, "ahorroActual" | "nombre"> & { ahorroExtra: number };
-
-export interface DatosSimulador {
-  hoy: string;
-  fechaObjetivo: string | null;
-  mesesFondo: number;
-  items: Item[];
-  personas: (DatosPersona & { nombre: string; ahorroEnMeta: number; ingresoReal: number | null })[];
-  yo: string;
-}
+import type { DatosSimulador } from "@/lib/nucleo";
+export type { DatosSimulador };
+type Item = DatosSimulador["items"][number];
 
 const aTexto = (c: number) => (c === 0 ? "" : new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 }).format(c / 100));
 const leer = (t: string) => {

@@ -5,5 +5,6 @@ export * from "./fechas";
 export * from "./contexto";
 export * from "./consultas";
 export * from "./indicadores";
+export * from "./plan";
 export * as servicios from "./servicios";
 export { leerMonto, leerSaldo } from "./servicios";

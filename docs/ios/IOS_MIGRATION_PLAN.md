@@ -81,8 +81,8 @@ Objetivo: abrir la app, ver los datos y registrar movimientos sin conexión; al 
 Requieren red (se indica en pantalla): primer inicio de sesión, crear hogar o invitación, crear/pagar deudas y tarjetas, guardar el plan. Se pueden pasar a la cola más adelante añadiendo ids de cliente a esas RPC.
 
 ### 4.5 Cambio en la base (migración 6, aditiva)
-- `guardar_movimiento`: acepta opcionalmente `id` (alta idempotente) y `base_actualizado_en` (detección de conflicto en ediciones). Si no se envían —como hace la web— se comporta exactamente igual que hoy.
-- `crear_meta(p jsonb)`: crea cuenta de meta, meta y reparto en una sola transacción, idempotente por id. La web puede seguir con su flujo actual.
+- `guardar_movimiento`: acepta opcionalmente `id` (alta idempotente) y `base_actualizado_en` (detección de conflicto en ediciones, con `select … for update` para que dos ediciones simultáneas no se pisen). Si no se envían —como hace la web— se comporta exactamente igual que hoy.
+- **Cambio respecto al plan inicial:** no hizo falta una RPC `crear_meta`. `servicios.crearMeta` recibe los ids de la cuenta y de la meta generados en el teléfono y trata el error de duplicado (23505) como "ya estaba creada", así que reenviarla es seguro sin tocar la base.
 - Reversible: el archivo incluye al final el SQL para volver a las versiones anteriores.
 
 ## 5. Adaptación de pantallas

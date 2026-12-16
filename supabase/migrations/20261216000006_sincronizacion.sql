@@ -33,7 +33,7 @@ begin
     -- Edición con la versión que vio el dispositivo: si la pareja la cambió
     -- después, no se pisa su cambio.
     if p ? 'base_actualizado_en' then
-      select * into t from public.transactions where id = p_id;
+      select * into t from public.transactions where id = p_id for update;  -- espera a una edición en curso de la pareja
       if not found then raise exception 'CONFLICTO: el movimiento ya no existe'; end if;
       if t.actualizado_en > (p ->> 'base_actualizado_en')::timestamptz then
         raise exception 'CONFLICTO: el movimiento cambió desde que se editó';
