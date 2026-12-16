@@ -1,19 +1,18 @@
 // Deudas y tarjetas de crédito: mismos cálculos que la web (proyección, intereses,
 // estrategias de pago). Las escrituras necesitan conexión (van directo a las RPC).
-import { Stack } from "expo-router";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import {
   fechaCorta, hoyISO, interesDelMes, leerMonto, planDePago, proximoPago, proyectarDeuda, servicios, sumar, sumarMeses, tasaMensual,
   type DeudaPlan, type Espacio, type FilaCategoria, type FilaCuenta, type FilaDeuda, type PlanDeudas,
-} from "../compartido";
-import { useDeudas } from "../lib/datos";
-import { useCtx } from "../lib/sesion";
-import { supabase } from "../lib/supabase";
-import { useAccion } from "../ui/accion";
-import { Aviso, Boton, Campo, CampoFecha, Cargando, Cifra, Fichas, Indicador, Pantalla, Progreso, Rejilla, Separador, Subtitulo, Tarjeta, Vacio, e } from "../ui/base";
-import { BarraConexion } from "../ui/conexion";
-import { C } from "../ui/tema";
+} from "../../compartido";
+import { useDeudas } from "../../lib/datos";
+import { useCtx } from "../../lib/sesion";
+import { supabase } from "../../lib/supabase";
+import { useAccion } from "../../ui/accion";
+import { Aviso, Boton, Campo, CampoFecha, Cargando, Cifra, Fichas, Indicador, Pantalla, Progreso, Rejilla, Separador, Subtitulo, Tarjeta, Titulo, Vacio, e } from "../../ui/base";
+import { BarraConexion } from "../../ui/conexion";
+import { C } from "../../ui/tema";
 
 const pct = (x: number, dec = 1) => x.toFixed(dec).replace(".", ",");
 const enMeses = (n: number) => {
@@ -33,7 +32,7 @@ export default function Deudas() {
   const [extraTxt, setExtraTxt] = useState("");
   const hoy = hoyISO();
 
-  if (!data) return <Pantalla sinBordeSuperior><Stack.Screen options={{ title: "Deudas" }} /><Cargando /></Pantalla>;
+  if (!data) return <Pantalla><Titulo>Deudas y tarjetas</Titulo><Cargando /></Pantalla>;
   const { todas, mias, comunes, catsMias, catsComunes } = data;
   const ids = new Set(todas.map((d) => d.id));
   const pagos = (data.pagos as Pago[]).filter((p) => ids.has(p.debt_id));
@@ -51,8 +50,8 @@ export default function Deudas() {
   const estrategias: PlanDeudas[] = plan.length ? [minimo, planDePago(plan, extra, "avalancha"), planDePago(plan, extra, "bola_de_nieve")] : [];
 
   return (
-    <Pantalla sinBordeSuperior refrescando={isFetching} alRefrescar={refetch}>
-      <Stack.Screen options={{ title: "Deudas" }} />
+    <Pantalla refrescando={isFetching} alRefrescar={refetch}>
+      <Titulo>Deudas y tarjetas</Titulo>
       <BarraConexion />
       {aviso && <Aviso tipo={aviso.ok ? "ok" : "error"}>{aviso.t}</Aviso>}
       <Rejilla>

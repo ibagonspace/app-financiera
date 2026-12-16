@@ -25,7 +25,7 @@ export default function Pestanas() {
         }}
         listeners={{ tabPress: (ev) => { ev.preventDefault(); router.push("/registrar"); } }}
       />
-      <Tabs.Screen name="metas" options={{ title: "Metas", tabBarIcon: icono("flag-outline") }} />
+      <Tabs.Screen name="deudas" options={{ title: "Deudas", tabBarIcon: icono("card-outline") }} />
       <Tabs.Screen name="mas" options={{ title: "Más", tabBarIcon: icono("menu-outline") }} />
     </Tabs>
   );

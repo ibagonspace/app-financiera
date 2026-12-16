@@ -32,7 +32,7 @@ function Navegacion() {
         <Stack.Screen name="registrar" options={{ presentation: "modal", title: "Registrar" }} />
         <Stack.Screen name="pendientes" options={{ presentation: "modal", title: "Cambios por subir" }} />
         <Stack.Screen name="dinero" options={{ title: "" }} />
-        <Stack.Screen name="deudas" options={{ title: "Deudas y tarjetas" }} />
+        <Stack.Screen name="metas" options={{ title: "Metas de ahorro" }} />
         <Stack.Screen name="independencia" options={{ title: "Plan de independencia" }} />
         <Stack.Screen name="configuracion" options={{ title: "Configuración" }} />
       </Stack.Protected>

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { fechaCorta, nombreMes, progresoMeta } from "../../compartido";
@@ -9,6 +10,7 @@ import { BarraConexion } from "../../ui/conexion";
 import { SelectorEspacio } from "../../ui/espacio";
 import { DistribucionGastos, IngresosVsGastos } from "../../ui/graficos";
 import { C } from "../../ui/tema";
+import { NuevaMeta } from "../metas";
 
 export default function Inicio() {
   const { ctx } = useSesion();
@@ -19,6 +21,7 @@ export default function Inicio() {
 function Contenido() {
   const { ctx, sincronizar } = useSesion();
   const { vista, hoy, isFetching, error } = useInicio();
+  const [avisoMeta, setAvisoMeta] = useState<string | null>(null);
   const compartido = ctx!.espacio === "compartido";
   const titulo = compartido ? `Nuestro dinero · ${nombreMes(hoy)}` : `Hola, ${ctx!.nombre || "de nuevo"} · ${nombreMes(hoy)}`;
 
@@ -113,7 +116,9 @@ function Contenido() {
                   </Text>
                 </Pressable>
               );
-            }) : <Vacio>Aún no hay metas. Créalas en la pestaña Metas.</Vacio>}
+            }) : <Vacio>Aún no hay metas.</Vacio>}
+            <NuevaMeta alCrear={(t) => setAvisoMeta(t)} />
+            {avisoMeta && <Aviso tipo="ok">{avisoMeta}</Aviso>}
             {compartido && <Link href="/independencia" style={{ color: C.marino, fontWeight: "700" }}>Ver plan de independencia →</Link>}
           </Tarjeta>
         </>

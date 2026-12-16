@@ -40,5 +40,5 @@ La app iOS usa **la misma base de datos, las mismas consultas, las mismas reglas
 
 ## Diferencias a propósito
 - **Estilo visual**: la app iOS usa el tema "Buckme" (violeta, tarjeta negra de saldo, píldoras, pantalla de arranque con patrón). La web conserva su estilo.
-- **Navegación**: barra de pestañas (Inicio, Movimientos, +, Metas, Más) en vez del menú de la web; las secciones son las mismas.
+- **Navegación**: barra de pestañas (Inicio, Movimientos, +, Deudas, Más) en vez del menú de la web; Metas está en Más y se pueden crear metas directo desde el Inicio (pedido de Samuel, 16-dic-2026). Las secciones son las mismas.
 - **Sin internet**: solo existe en iOS (ver `SHARED_INFRASTRUCTURE.md` §4).

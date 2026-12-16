@@ -2,20 +2,20 @@
 // (sin internet también), crear metas y archivarlas.
 import { useState } from "react";
 import { Alert, Platform, Pressable, Switch, Text, View } from "react-native";
-import { fechaCorta, hoyISO, leerMonto, progresoMeta, type Espacio } from "../../compartido";
-import { encolar, nuevoId } from "../../lib/cola";
-import { useMetas } from "../../lib/datos";
-import { useCtx, useSesion } from "../../lib/sesion";
-import { supabase } from "../../lib/supabase";
-import { servicios } from "../../compartido";
+import { fechaCorta, hoyISO, leerMonto, progresoMeta, type Espacio } from "../compartido";
+import { encolar, nuevoId } from "../lib/cola";
+import { useMetas } from "../lib/datos";
+import { useCtx, useSesion } from "../lib/sesion";
+import { supabase } from "../lib/supabase";
+import { servicios } from "../compartido";
 import { useQueryClient } from "@tanstack/react-query";
-import { Aviso, Boton, Campo, CampoFecha, Cargando, Cifra, Fichas, Pantalla, Progreso, Segmentos, Separador, Subtitulo, Tarjeta, Titulo, Vacio, e } from "../../ui/base";
-import { BarraConexion } from "../../ui/conexion";
-import { C } from "../../ui/tema";
+import { Aviso, Boton, Campo, CampoFecha, Cargando, Cifra, Fichas, Pantalla, Progreso, Segmentos, Separador, Subtitulo, Tarjeta, Vacio, e } from "../ui/base";
+import { BarraConexion } from "../ui/conexion";
+import { C } from "../ui/tema";
 
 export default function Metas() {
   const { ctx } = useSesion();
-  if (!ctx) return <Pantalla><Cargando /></Pantalla>;
+  if (!ctx) return <Pantalla sinBordeSuperior><Cargando /></Pantalla>;
   return <Contenido />;
 }
 
@@ -43,8 +43,7 @@ function Contenido() {
   };
 
   return (
-    <Pantalla refrescando={isFetching && !!vista} alRefrescar={sincronizar}>
-      <Titulo>Metas de ahorro</Titulo>
+    <Pantalla sinBordeSuperior refrescando={isFetching && !!vista} alRefrescar={sincronizar}>
       <BarraConexion />
       {aviso && <Aviso tipo={aviso.ok ? "ok" : "error"}>{aviso.t}</Aviso>}
       {!vista ? <Cargando /> : (
@@ -158,7 +157,7 @@ function FormAporte({ meta, origenes, alTerminar }: {
   );
 }
 
-function NuevaMeta({ alCrear }: { alCrear: (t: string) => void }) {
+export function NuevaMeta({ alCrear }: { alCrear: (t: string) => void }) {
   const ctx = useCtx();
   const { enLinea } = useSesion();
   const [abierto, setAbierto] = useState(false);

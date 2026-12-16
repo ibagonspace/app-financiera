@@ -16,7 +16,7 @@ export default function Mas() {
   const opciones: { t: string; d: string; i: Icono; href: Href }[] = [
     { t: "Mi dinero", d: "Cuentas, flujo de caja y recurrentes", i: "wallet-outline", href: { pathname: "/dinero", params: { espacio: "personal" } } },
     ...(ctx?.hogar ? [{ t: "Dinero compartido", d: "Fondo común, aportes y recurrentes", i: "people-outline" as Icono, href: { pathname: "/dinero", params: { espacio: "compartido" } } as Href }] : []),
-    { t: "Deudas y tarjetas", d: "Saldos, pagos, compras e intereses", i: "card-outline", href: "/deudas" },
+    { t: "Metas de ahorro", d: "Progreso, aportes, retiros y nuevas metas", i: "flag-outline", href: "/metas" },
     { t: "Plan de independencia", d: "Cuánto falta y cuándo estarán listos", i: "home-outline", href: "/independencia" },
     { t: "Configuración", d: "Perfil, hogar, invitación, reparto y categorías", i: "settings-outline", href: "/configuracion" },
     { t: "Cambios por subir", d: `${cola.length} en el teléfono`, i: "cloud-upload-outline", href: "/pendientes" },
