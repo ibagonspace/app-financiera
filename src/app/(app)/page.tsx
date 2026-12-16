@@ -5,7 +5,7 @@ import {
   categorias, cuentas, deudas, metas, misAportes, movimientos, ponerAlDiaRecurrentes, reglasRecurrentes, repartosDelHogar, resumenHogar,
 } from "@/lib/consultas";
 import { progresoMeta } from "@/lib/finanzas";
-import { presupuestoHogar, rangoInicio, resumenInicio } from "@/lib/nucleo";
+import { presupuestoHogar, rangoInicio, resumenInicio, salidasDelMes } from "@/lib/nucleo";
 import { PresupuestoHogar } from "@/components/PresupuestoHogar";
 import { Aviso, Cifra, Indicador, Progreso, Titulo, Vacio } from "@/components/ui";
 import { crearPagoProgramado } from "./acciones-inicio";
@@ -38,7 +38,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     repartosMes: repsMes, misAportesMes,
   });
   const { disponible, ahorros, ingresos, gastos, balance, tasa, totalDeuda, cuotasDeuda, serie, distribucion, proximos, aportes, aportadoAlHogar } = r;
-  const presupuesto = totalesHogar ? presupuestoHogar(totalesHogar, { disponible, ingresos, gastos }, ctx.userId) : null;
+  const presupuesto = totalesHogar ? presupuestoHogar(totalesHogar, { disponible, ingresos, gastos: salidasDelMes(movs, ctas, desde, hasta) }, ctx.userId) : null;
   const activas = ctas.filter((c) => !c.archivada);
   const cuentasPago = activas.filter((c) => c.tipo !== "meta");
   const catsGasto = cats.filter((c) => c.tipo === "gasto");

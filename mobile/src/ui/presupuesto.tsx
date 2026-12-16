@@ -36,7 +36,7 @@ export function DetalleTarjetaHogar({ p }: { p: PresupuestoHogar }) {
         ))}
       </View>
       <Text style={{ color: "#CFCBDA", fontSize: 13 }}>
-        Gastado este mes: <Text style={{ color: usado > 100 ? "#FF8DA1" : C.blanco, fontWeight: "700" }}>{p.usado === null ? "sin ingresos aún" : `${pctTxt(p.usado)} de los ingresos`}</Text>
+        Salió este mes: <Text style={{ color: usado > 100 ? "#FF8DA1" : C.blanco, fontWeight: "700" }}>{p.usado === null ? "sin ingresos aún" : `${pctTxt(p.usado)} de los ingresos`}</Text>
       </Text>
       <View style={{ height: 6, borderRadius: 6, overflow: "hidden", backgroundColor: "#2C2A33" }}>
         <View style={{ width: `${Math.min(usado, 100)}%`, height: "100%", backgroundColor: usado > 100 ? "#FF8DA1" : "#8B7BFF" }} />

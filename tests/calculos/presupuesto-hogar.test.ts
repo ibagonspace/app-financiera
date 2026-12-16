@@ -38,3 +38,13 @@ describe("partes del total", () => {
     expect(q.partes.map((x) => x.pct)).toEqual([100, null, 0]);
   });
 });
+
+import { salidasDelMes } from "../../src/lib/nucleo";
+describe("salidasDelMes", () => {
+  it("suma gastos fuera de tarjeta y pagos a tarjeta", () => {
+    const ctas = [{ account_id: "b", tipo: "banco" }, { account_id: "t", tipo: "tarjeta" }, { account_id: "m", tipo: "meta" }] as never[];
+    const m = (tipo: string, monto: number, account_id: string, to_account_id: string | null = null, fecha = "2026-12-10") => ({ tipo, monto, account_id, to_account_id, fecha }) as never;
+    const movs = [m("gasto", 100, "b"), m("gasto", 50, "t"), m("traspaso", 1000, "b", "t"), m("traspaso", 300, "b", "m"), m("gasto", 7, "b", null, "2026-11-30")];
+    expect(salidasDelMes(movs, ctas, "2026-12-01", "2026-12-31")).toBe(1100);
+  });
+});

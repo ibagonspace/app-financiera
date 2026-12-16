@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
-import { fechaCorta, nombreMes, progresoMeta } from "../../compartido";
+import { fechaCorta, nombreMes, progresoMeta, rangoMes, salidasDelMes } from "../../compartido";
 import { useInicio } from "../../lib/datos";
 import { useSesion } from "../../lib/sesion";
 import { Aviso, Cargando, Cifra, Fila, Indicador, Pantalla, Progreso, Rejilla, Separador, Subtitulo, Tarjeta, Titulo, Vacio, e } from "../../ui/base";
@@ -24,7 +24,10 @@ function Contenido() {
   const { vista, hoy, isFetching, error } = useInicio();
   const [avisoMeta, setAvisoMeta] = useState<string | null>(null);
   // En Compartido la tarjeta negra muestra el total de los dos (solo totales y %).
-  const hogarTotal = usePresupuestoHogar(vista ? vista.resumen : { disponible: 0, ingresos: 0, gastos: 0 });
+  const mes = rangoMes(hoy);
+  const hogarTotal = usePresupuestoHogar(vista
+    ? { disponible: vista.resumen.disponible, ingresos: vista.resumen.ingresos, gastos: salidasDelMes(vista.movs, vista.ctas, mes.desde, mes.hasta) }
+    : { disponible: 0, ingresos: 0, gastos: 0 });
   const hogar = ctx!.espacio === "compartido" && vista ? hogarTotal : null;
   const compartido = ctx!.espacio === "compartido";
   const titulo = compartido ? `Nuestro dinero · ${nombreMes(hoy)}` : `Hola, ${ctx!.nombre || "de nuevo"} · ${nombreMes(hoy)}`;

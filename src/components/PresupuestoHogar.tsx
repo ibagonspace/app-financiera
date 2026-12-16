@@ -26,7 +26,7 @@ export function PresupuestoHogar({ p }: { p: Datos }) {
         ))}
       </div>
       <p className="text-sm text-[#CFCBDA]">
-        Gastado este mes: <b className={usado > 100 ? "text-[#FF8DA1]" : "text-white"}>{p.usado === null ? "sin ingresos aún" : `${pctTxt(p.usado)} de los ingresos`}</b>
+        Salió este mes: <b className={usado > 100 ? "text-[#FF8DA1]" : "text-white"}>{p.usado === null ? "sin ingresos aún" : `${pctTxt(p.usado)} de los ingresos`}</b>
       </p>
       <div className="h-1.5 overflow-hidden rounded-full bg-[#2C2A33]">
         <div className={`h-full ${usado > 100 ? "bg-[#FF8DA1]" : "bg-[#8B7BFF]"}`} style={{ width: `${Math.min(usado, 100)}%` }} />

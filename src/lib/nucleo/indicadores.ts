@@ -243,3 +243,15 @@ export function presupuestoHogar(
     yoComparto,
   };
 }
+
+/**
+ * Lo que salió de verdad de las cuentas en un rango: gastos pagados desde
+ * cuentas que no son tarjeta + pagos a tarjetas de crédito. Igual que la
+ * columna "gastos" de resumen_hogar (migración 9).
+ */
+export function salidasDelMes(movs: FilaMovimiento[], ctas: FilaCuenta[], desde: string, hasta: string): number {
+  const tipo = new Map(ctas.map((c) => [c.account_id, c.tipo]));
+  return sumar(movs.filter((m) => m.fecha >= desde && m.fecha <= hasta && tipo.get(m.account_id) !== "tarjeta"
+    && (m.tipo === "gasto" || (m.tipo === "traspaso" && !!m.to_account_id && tipo.get(m.to_account_id) === "tarjeta")))
+    .map((m) => m.monto));
+}

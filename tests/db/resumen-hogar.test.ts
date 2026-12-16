@@ -57,4 +57,16 @@ describe("resumen_hogar", () => {
   it("alguien de fuera del hogar no recibe nada", async () => {
     expect(await resumen(intruso.c)).toHaveLength(0);
   });
+
+  it("cuenta como salida los pagos a tarjeta y de deudas, sin contar dos veces las compras con tarjeta", async () => {
+    const antes = Number((await resumen(laura.c)).find((p) => p.user_id === laura.id)!.gastos);
+    const banco = ok(await laura.c.from("accounts").insert({ owner_user_id: laura.id, nombre: "Banco T", tipo: "banco", saldo_inicial: 5000000 }).select("id").single()).id;
+    const tarjeta = ok(await laura.c.from("accounts").insert({ owner_user_id: laura.id, nombre: "Tarjeta T", tipo: "tarjeta", saldo_inicial: 0 }).select("id").single()).id;
+    // Compra con tarjeta: no sale dinero todavía.
+    ok(await laura.c.rpc("guardar_movimiento", { p: { owner_user_id: laura.id, tipo: "gasto", monto: 40000, fecha: desde, descripcion: "compra", account_id: tarjeta } }));
+    // Pago de la tarjeta desde el banco: esto sí sale.
+    ok(await laura.c.rpc("guardar_movimiento", { p: { owner_user_id: laura.id, tipo: "traspaso", monto: 1000000, fecha: desde, descripcion: "pago tarjeta", account_id: banco, to_account_id: tarjeta } }));
+    const despues = Number((await resumen(samuel.c)).find((p) => p.user_id === laura.id)!.gastos);
+    expect(despues - antes).toBe(1000000);
+  });
 });
