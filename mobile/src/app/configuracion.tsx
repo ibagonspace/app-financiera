@@ -10,6 +10,7 @@ import { useCtx, useSesion } from "../lib/sesion";
 import { supabase } from "../lib/supabase";
 import { useAccion } from "../ui/accion";
 import { Aviso, Boton, Campo, Fichas, Pantalla, Subtitulo, Tarjeta, e } from "../ui/base";
+import { AvisosBanco } from "../ui/avisos";
 import { BarraConexion } from "../ui/conexion";
 import { C } from "../ui/tema";
 
@@ -110,6 +111,7 @@ export default function Configuracion() {
           if (await ejecutar(() => servicios.crearCategoria(supabase, ctx, { ...cat, espacio }), "Categoría creada.")) setCat({ nombre: "", tipo: "gasto", esencial: false });
         }} />
       </Tarjeta>
+      <AvisosBanco />
     </Pantalla>
   );
 }
