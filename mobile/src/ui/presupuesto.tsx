@@ -8,7 +8,7 @@ import { useResumenHogar } from "../lib/datos";
 import { useCtx } from "../lib/sesion";
 import { C } from "./tema";
 
-const COLORES = ["#8B7BFF", "#E9E4FF", "#5E5A6E"];
+const COLORES = ["#C77FFC", "#EBDCFF", "#5E5A6E"];
 const pctTxt = (n: number) => `${String(n).replace(".", ",")} %`;
 
 /** Datos del total del hogar; null mientras carga o sin espacio compartido. */
@@ -39,7 +39,7 @@ export function DetalleTarjetaHogar({ p }: { p: PresupuestoHogar }) {
         Salió este mes: <Text style={{ color: usado > 100 ? "#FF8DA1" : C.blanco, fontWeight: "700" }}>{p.usado === null ? "sin ingresos aún" : `${pctTxt(p.usado)} de los ingresos`}</Text>
       </Text>
       <View style={{ height: 6, borderRadius: 6, overflow: "hidden", backgroundColor: "#2C2A33" }}>
-        <View style={{ width: `${Math.min(usado, 100)}%`, height: "100%", backgroundColor: usado > 100 ? "#FF8DA1" : "#8B7BFF" }} />
+        <View style={{ width: `${Math.min(usado, 100)}%`, height: "100%", backgroundColor: usado > 100 ? "#FF8DA1" : "#C77FFC" }} />
       </View>
     </View>
   );
