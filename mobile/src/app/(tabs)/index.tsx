@@ -11,6 +11,7 @@ import { SelectorEspacio } from "../../ui/espacio";
 import { DistribucionGastos, IngresosVsGastos } from "../../ui/graficos";
 import { C } from "../../ui/tema";
 import { NuevaMeta } from "../metas";
+import { PresupuestoHogar } from "../../ui/presupuesto";
 
 export default function Inicio() {
   const { ctx } = useSesion();
@@ -56,6 +57,10 @@ function Contenido() {
             />
             {!compartido && ctx!.hogar && <Indicador titulo="Aporté a lo compartido" valor={vista.resumen.aportadoAlHogar} nota="Traspasos este mes" />}
           </Rejilla>
+
+          {compartido && ctx!.hogar && (
+            <PresupuestoHogar compartido={{ disponible: vista.resumen.disponible, ingresos: vista.resumen.ingresos, gastos: vista.resumen.gastos }} />
+          )}
 
           {compartido && (
             <Tarjeta>

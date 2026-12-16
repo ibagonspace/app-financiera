@@ -2,10 +2,11 @@ import Link from "next/link";
 import { CalendarClock, Home } from "lucide-react";
 import { contexto, fechaCorta, hoyISO, nombreMes } from "@/lib/datos";
 import {
-  categorias, cuentas, deudas, metas, misAportes, movimientos, ponerAlDiaRecurrentes, reglasRecurrentes, repartosDelHogar,
+  categorias, cuentas, deudas, metas, misAportes, movimientos, ponerAlDiaRecurrentes, reglasRecurrentes, repartosDelHogar, resumenHogar,
 } from "@/lib/consultas";
 import { progresoMeta } from "@/lib/finanzas";
-import { rangoInicio, resumenInicio } from "@/lib/nucleo";
+import { presupuestoHogar, rangoInicio, resumenInicio } from "@/lib/nucleo";
+import { PresupuestoHogar } from "@/components/PresupuestoHogar";
 import { Aviso, Cifra, Indicador, Progreso, Titulo, Vacio } from "@/components/ui";
 import { crearPagoProgramado } from "./acciones-inicio";
 import { crearMeta } from "./metas/acciones";
@@ -19,7 +20,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const compartido = ctx.espacio === "compartido";
   const { desde, hasta, inicioSerie } = rangoInicio(hoy);
 
-  const [ctas, movs, cats, ms, reglas, dds, repsMes, misAportesMes] = await Promise.all([
+  const [ctas, movs, cats, ms, reglas, dds, repsMes, misAportesMes, totalesHogar] = await Promise.all([
     cuentas(ctx),
     movimientos(ctx, { desde: inicioSerie, hasta }),
     categorias(ctx),
@@ -29,6 +30,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     deudas(ctx, ctx.espacio),
     compartido && ctx.hogar ? repartosDelHogar(ctx.hogar.id, desde, hasta) : Promise.resolve([]),
     compartido ? Promise.resolve([]) : misAportes(ctx, desde, hasta),
+    compartido && ctx.hogar ? resumenHogar(desde, hasta) : Promise.resolve(null),
   ]);
   // Mismos indicadores que la app iOS (src/lib/nucleo/indicadores.ts).
   const r = resumenInicio({
@@ -36,6 +38,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     repartosMes: repsMes, misAportesMes,
   });
   const { disponible, ahorros, ingresos, gastos, balance, tasa, totalDeuda, cuotasDeuda, serie, distribucion, proximos, aportes, aportadoAlHogar } = r;
+  const presupuesto = totalesHogar ? presupuestoHogar(totalesHogar, { disponible, ingresos, gastos }, ctx.userId) : null;
   const activas = ctas.filter((c) => !c.archivada);
   const cuentasPago = activas.filter((c) => c.tipo !== "meta");
   const catsGasto = cats.filter((c) => c.tipo === "gasto");
@@ -47,7 +50,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       </Titulo>
 
       {sp.error && <Aviso>{String(sp.error)}</Aviso>}
-      {sp.ok && <Aviso tipo="ok">{sp.ok === "meta" ? "Meta creada." : "Pago programado: aparecerá en próximos pagos y se registrará como gasto en su fecha."}</Aviso>}
+      {sp.ok && <Aviso tipo="ok">{sp.ok === "meta" ? "Meta creada." : sp.ok === "comparto" ? "Listo: tu pareja ya ve tu disponible y tu balance del mes (solo los totales)." : sp.ok === "nocomparto" ? "Dejaste de compartir tus totales." : "Pago programado: aparecerá en próximos pagos y se registrará como gasto en su fecha."}</Aviso>}
 
       {!ctx.hogar && (
         <Link href="/configuracion" className="tarjeta block border-ahorro/30 bg-ahorro-claro text-sm text-ahorro">
@@ -70,6 +73,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
         />
         {!compartido && ctx.hogar && <Indicador titulo="Aporté a lo compartido" valor={aportadoAlHogar} nota="Traspasos este mes" />}
       </section>
+
+      {presupuesto && <PresupuestoHogar p={presupuesto} compartido={{ ingresos, gastos }} />}
 
       {compartido && (
         <section className="tarjeta">

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { supabaseServidor } from "@/lib/supabase/server";
 import { contexto } from "@/lib/datos";
 import { servicios } from "@/lib/nucleo";
+import * as n from "@/lib/nucleo";
 import { aCentavos } from "@/lib/finanzas";
 
 const err = (m: string) => redirect(`/?error=${encodeURIComponent(m)}#proximos`);
@@ -38,4 +39,17 @@ export async function crearPagoProgramado(form: FormData) {
   if (res.error) return err(res.error);
   revalidatePath("/", "layout");
   redirect("/?ok=pago#proximos");
+}
+
+/** Compartir (o dejar de compartir) mi disponible y mi balance del mes con mi pareja. */
+export async function compartirTotales(form: FormData) {
+  const activar = form.get("activar") === "1";
+  const ctx = await contexto();
+  try {
+    await n.compartirMisTotales(await supabaseServidor(), ctx, activar);
+  } catch (e) {
+    return redirect(`/?error=${encodeURIComponent(e instanceof Error ? e.message : "No se pudo guardar.")}#presupuesto`);
+  }
+  revalidatePath("/", "layout");
+  redirect(`/?ok=${activar ? "comparto" : "nocomparto"}#presupuesto`);
 }

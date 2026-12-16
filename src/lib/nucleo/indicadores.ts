@@ -174,3 +174,63 @@ export function resumenDinero(e: {
   const ahorroMetas = sumar(activas.filter((c) => c.tipo === "meta").map((c) => c.saldo));
   return { flujo, proyeccion, fijosMes, gastosMes, pendientesMes, ahorroMetas, disponible: flujo.saldoFinal - pendientesMes };
 }
+
+export interface PersonaPresupuesto {
+  user_id: string;
+  nombre: string;
+  esYo: boolean;
+  comparte: boolean;
+  disponible: number | null;
+  ingresos: number | null;
+  gastos: number | null;
+  balance: number | null;
+}
+
+export interface PresupuestoHogar {
+  /** Disponible de cada uno (que comparte) + fondo común. */
+  disponibleTotal: number;
+  fondoComun: number;
+  ingresosTotal: number;
+  gastosTotal: number;
+  balanceTotal: number;
+  /** % de los ingresos del mes ya gastado (null sin ingresos). */
+  usado: number | null;
+  personas: PersonaPresupuesto[];
+  /** ¿Falta alguien por compartir? */
+  incompleto: boolean;
+  yoComparto: boolean;
+}
+
+/**
+ * Presupuesto total del hogar: suma lo personal de ambos (solo lo que cada uno
+ * comparte) y lo del espacio compartido. Los traspasos no son ingreso ni gasto,
+ * así que pasar plata al fondo común no se cuenta dos veces.
+ */
+export function presupuestoHogar(
+  personas: { user_id: string; nombre: string; comparte_saldo: boolean; comparte_resumen: boolean; disponible: number | null; ingresos: number | null; gastos: number | null }[],
+  compartido: { disponible: number; ingresos: number; gastos: number },
+  yo: string,
+): PresupuestoHogar {
+  const lista: PersonaPresupuesto[] = personas.map((p) => ({
+    user_id: p.user_id, nombre: p.nombre, esYo: p.user_id === yo,
+    comparte: p.comparte_saldo && p.comparte_resumen,
+    disponible: p.disponible, ingresos: p.ingresos, gastos: p.gastos,
+    balance: p.ingresos === null || p.gastos === null ? null : p.ingresos - p.gastos,
+  }));
+  const disponibleTotal = compartido.disponible + sumar(lista.map((p) => p.disponible ?? 0));
+  const ingresosTotal = compartido.ingresos + sumar(lista.map((p) => p.ingresos ?? 0));
+  const gastosTotal = compartido.gastos + sumar(lista.map((p) => p.gastos ?? 0));
+  const yoP = personas.find((p) => p.user_id === yo);
+  // Lo que veo de mí siempre llega; "yoComparto" es si mi pareja también lo ve.
+  const yoComparto = !!yoP && yoP.comparte_saldo && yoP.comparte_resumen;
+  return {
+    disponibleTotal,
+    fondoComun: compartido.disponible,
+    ingresosTotal, gastosTotal,
+    balanceTotal: ingresosTotal - gastosTotal,
+    usado: ingresosTotal > 0 ? Math.round((gastosTotal / ingresosTotal) * 1000) / 10 : null,
+    personas: lista,
+    incompleto: lista.some((p) => !p.esYo && (p.disponible === null || p.ingresos === null)) || lista.length < 2,
+    yoComparto,
+  };
+}

@@ -157,3 +157,42 @@ export async function datosFlujo(sb: Cliente, ids: string[], hasta: string) {
   if (e2) throw e2;
   return { iniciales: (iniciales ?? []) as { id: string; saldo_inicial: number }[], tocan: (tocan ?? []) as FilaMovimiento[] };
 }
+
+export interface TotalesPersona {
+  user_id: string;
+  nombre: string;
+  comparte_saldo: boolean;
+  comparte_resumen: boolean;
+  /** null si esa persona no comparte su saldo. */
+  disponible: number | null;
+  ingresos: number | null;
+  gastos: number | null;
+}
+
+/** Totales personales de cada miembro del hogar (solo de quien los comparte). */
+export async function resumenHogar(sb: Cliente, desde: string, hasta: string): Promise<TotalesPersona[]> {
+  const { data, error } = await sb.rpc("resumen_hogar", { p_desde: desde, p_hasta: hasta });
+  if (error) throw error;
+  return ((data ?? []) as TotalesPersona[]).map((p) => ({
+    ...p,
+    disponible: p.disponible === null ? null : Number(p.disponible),
+    ingresos: p.ingresos === null ? null : Number(p.ingresos),
+    gastos: p.gastos === null ? null : Number(p.gastos),
+  }));
+}
+
+/** Activa o quita "compartir mis totales" (saldo disponible y balance del mes) con mi pareja. */
+export async function compartirMisTotales(sb: Cliente, ctx: Contexto, activar: boolean) {
+  if (!ctx.hogar) throw new Error("Primero crea el espacio compartido.");
+  const tipos = ["saldo_total", "resumen_mensual"];
+  if (activar) {
+    const { error } = await sb.from("sharing_grants").upsert(
+      tipos.map((tipo) => ({ owner_user_id: ctx.userId, household_id: ctx.hogar!.id, tipo })),
+      { onConflict: "owner_user_id,household_id,tipo", ignoreDuplicates: true });
+    if (error) throw error;
+  } else {
+    const { error } = await sb.from("sharing_grants").delete()
+      .eq("owner_user_id", ctx.userId).eq("household_id", ctx.hogar.id).in("tipo", tipos);
+    if (error) throw error;
+  }
+}
