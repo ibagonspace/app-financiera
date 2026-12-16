@@ -21,7 +21,7 @@ La clave solo se muestra una vez. Si la pierdes, bórrala y genera otra.
    - Toca la flecha (**>**) para ver más opciones:
    - **Método:** `POST`
    - **Encabezados:** agrega `apikey` = la clave pública de Buckme
-     (`sb_publishable_…`, la misma de `mobile/.env.example`) y
+     (botón **Copiar apikey** en la misma sección de Buckme) y
      `Content-Type` = `application/json`.
    - **Cuerpo de la solicitud:** `JSON`, con dos campos de texto:
      - `p_clave` = la clave que copiaste (`bk_…`)

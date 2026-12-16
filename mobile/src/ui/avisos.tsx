@@ -13,6 +13,8 @@ import { Aviso, Boton, Fichas, Subtitulo, Tarjeta, e } from "./base";
 import { C } from "./tema";
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
+// Clave pública (publicable) de Supabase: la misma que ya va dentro de la app.
+const CLAVE_PUBLICA = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? "";
 
 export function AvisosBanco() {
   const ctx = useCtx();
@@ -68,6 +70,8 @@ export function AvisosBanco() {
           <Text style={e.nota}>Dirección para el atajo (también puedes copiarla):</Text>
           <Text selectable style={{ fontFamily: "Courier", fontSize: 12, color: C.tinta }}>{SUPABASE_URL}/rest/v1/rpc/registrar_desde_aviso</Text>
           <Boton texto="Copiar dirección" tipo="secundario" onPress={() => Clipboard.setStringAsync(`${SUPABASE_URL}/rest/v1/rpc/registrar_desde_aviso`)} />
+          <Text style={e.nota}>Encabezado "apikey" del atajo (clave pública de Buckme, no es secreta):</Text>
+          <Boton texto="Copiar apikey" tipo="secundario" onPress={() => Clipboard.setStringAsync(CLAVE_PUBLICA)} />
         </View>
       )}
       {aviso && <Aviso tipo={aviso.ok ? "ok" : "error"}>{aviso.t}</Aviso>}
