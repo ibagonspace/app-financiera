@@ -1,11 +1,10 @@
 import { AlertTriangle } from "lucide-react";
 import { contexto, fechaCorta, hoyISO } from "@/lib/datos";
-import { categorias, cuentas, deudas } from "@/lib/consultas";
+import { categorias, cuentas, deudas, pagosDeudas } from "@/lib/consultas";
 import {
   aCentavos, interesDelMes, planDePago, proximoPago, proyectarDeuda, sumar, sumarMeses, tasaMensual,
   type DeudaPlan, type PlanDeudas,
 } from "@/lib/finanzas";
-import { supabaseServidor } from "@/lib/supabase/server";
 import { Aviso, Cifra, Indicador, Progreso, Titulo, Vacio } from "@/components/ui";
 import { archivarDeuda, cargarInteresTarjeta, comprarConTarjeta, crearDeuda, pagarDeuda, pagarTarjeta } from "./acciones";
 
@@ -21,18 +20,13 @@ export default async function Deudas({ searchParams }: PageProps<"/deudas">) {
   const sp = await searchParams;
   const ctx = await contexto();
   const hoy = hoyISO();
-  const sb = await supabaseServidor();
-  type Pago = { id: string; debt_id: string; fecha: string; capital: number; interes: number; pagado_por: string };
   const [todas, mias, comunes, catsMias, catsComunes, pagosVisibles] = await Promise.all([
     deudas(ctx),
     cuentas(ctx, "personal"),
     ctx.hogar ? cuentas(ctx, "compartido") : Promise.resolve([]),
     categorias(ctx, "personal"),
     ctx.hogar ? categorias(ctx, "compartido") : Promise.resolve([]),
-    // Pagos de las deudas activas, en la misma ronda (RLS ya limita a las que veo).
-    sb.from("debt_payments").select("id, debt_id, fecha, capital, interes, pagado_por, debts!inner(archivada)")
-      .eq("debts.archivada", false).order("fecha", { ascending: false }).limit(200)
-      .then(({ data }) => (data ?? []).map(({ id, debt_id, fecha, capital, interes, pagado_por }) => ({ id, debt_id, fecha, capital, interes, pagado_por }) as Pago)),
+    pagosDeudas(),
   ]);
   const ids = new Set(todas.map((d) => d.id));
   const pagos = pagosVisibles.filter((p) => ids.has(p.debt_id));

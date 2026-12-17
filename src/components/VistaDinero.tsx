@@ -1,18 +1,12 @@
 import Link from "next/link";
 import { contexto, fechaCorta, hoyISO, nombreMes, rangoMes, type Espacio } from "@/lib/datos";
-import { cuentas, movimientos, ponerAlDiaRecurrentes, reglasRecurrentes } from "@/lib/consultas";
-import { flujoDeCaja, montoMensual, ocurrencias, sumar, type Frecuencia } from "@/lib/finanzas";
-import { supabaseServidor } from "@/lib/supabase/server";
+import { cuentasDiarias, resumenDinero } from "@/lib/nucleo";
+import { cuentas, datosFlujo, movimientos, ponerAlDiaRecurrentes, reglasRecurrentes } from "@/lib/consultas";
 import { archivarCuenta, crearCuenta, pausarRecurrente } from "@/app/(app)/cuentas/acciones";
 import { Aviso, Cifra, Indicador, Titulo, Vacio } from "./ui";
 
 const TIPOS: Record<string, string> = { efectivo: "Efectivo", banco: "Banco", ahorro: "Ahorro", tarjeta: "Tarjeta de crédito", meta: "Meta", otra: "Otra" };
 const FREC: Record<string, string> = { semanal: "semanal", quincenal: "cada 14 días", mensual: "mensual", bimestral: "bimestral", trimestral: "trimestral", anual: "anual" };
-
-function mesSiguiente(iso: string, n: number) {
-  const [a, m] = iso.split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 10);
-}
 
 export async function VistaDinero({ espacio, sp }: { espacio: Espacio; sp: Record<string, string | string[] | undefined> }) {
   const hoy = hoyISO();
@@ -29,40 +23,12 @@ export async function VistaDinero({ espacio, sp }: { espacio: Espacio; sp: Recor
   ]);
   const activas = ctas.filter((c) => !c.archivada);
   // Flujo de caja = plata real: sin metas ni tarjetas de crédito (lo de la
-  // tarjeta es deuda; su pago sí sale como traspaso enviado).
-  const diarias = activas.filter((c) => !["meta", "tarjeta"].includes(c.tipo));
-
-  // Flujo de caja del mes sobre las cuentas de uso diario (incluye traspasos compartidos que tocan mis cuentas)
-  const sb = await supabaseServidor();
-  const ids = diarias.map((c) => c.account_id);
-  const [{ data: tocan }, { data: iniciales }] = ids.length
-    ? await Promise.all([
-        sb.from("transactions").select("tipo, monto, fecha, account_id, to_account_id")
-          .or(`account_id.in.(${ids.join(",")}),to_account_id.in.(${ids.join(",")})`).lte("fecha", mes.hasta),
-        sb.from("accounts").select("id, saldo_inicial").in("id", ids),
-      ])
-    : [{ data: [] }, { data: [] }];
-  const flujo = flujoDeCaja(iniciales ?? [], tocan ?? [], mes.desde, mes.hasta);
-
-  // Proyección de los próximos 3 meses con reglas recurrentes
-  const proyeccion = [1, 2, 3].map((n) => {
-    const r = rangoMes(mesSiguiente(hoy, n));
-    let ing = 0, gas = 0;
-    for (const g of reglas) {
-      const veces = ocurrencias(g.fecha_inicio, g.frecuencia as Frecuencia, r.desde, r.hasta, g.fecha_fin).length;
-      if (g.tipo === "ingreso") ing += veces * g.monto; else gas += veces * g.monto;
-    }
-    return { mes: nombreMes(r.desde), ingresos: ing, gastos: gas };
+  // tarjeta es deuda; su pago sí sale como traspaso enviado). Mismo cálculo que iOS.
+  const diarias = cuentasDiarias(ctas);
+  const { iniciales, tocan } = await datosFlujo(diarias.map((c) => c.account_id), mes.hasta);
+  const { flujo, proyeccion, fijosMes, gastosMes, pendientesMes, ahorroMetas, disponible } = resumenDinero({
+    hoy, cuentas: ctas, reglas, movimientosMes: movsMes, iniciales, tocan,
   });
-  let saldoProy = flujo.saldoFinal;
-  const fijosMes = sumar(reglas.filter((g) => g.tipo === "gasto").map((g) => montoMensual(g.monto, g.frecuencia as Frecuencia)));
-  const gastosMes = sumar(movsMes.filter((m) => m.tipo === "gasto").map((m) => m.monto));
-  const pendientesMes = sumar(
-    reglas.filter((g) => g.tipo === "gasto").flatMap((g) =>
-      ocurrencias(g.fecha_inicio, g.frecuencia as Frecuencia, hoy > mes.desde ? hoy : mes.desde, mes.hasta, g.fecha_fin)
-        .filter((f) => f > hoy).map(() => g.monto)),
-  );
-  const ahorroMetas = sumar(activas.filter((c) => c.tipo === "meta").map((c) => c.saldo));
 
   return (
     <div className="space-y-5">
@@ -71,7 +37,7 @@ export async function VistaDinero({ espacio, sp }: { espacio: Espacio; sp: Recor
       {sp.ok && <Aviso tipo="ok">Cuenta creada.</Aviso>}
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Indicador titulo="Disponible" valor={flujo.saldoFinal - pendientesMes} nota="Saldo menos pagos programados del mes" tono="neutro" />
+        <Indicador titulo="Disponible" valor={disponible} nota="Saldo menos pagos programados del mes" tono="neutro" />
         <Indicador titulo="Comprometido" valor={pendientesMes} nota="Recurrentes que faltan este mes" tono="malo" />
         <Indicador titulo="Destinado a metas" valor={ahorroMetas} tono="ahorro" />
         <Indicador titulo="Gastos fijos al mes" valor={fijosMes} nota={`Gastado este mes: ${new Intl.NumberFormat("es-CO").format(gastosMes / 100)}`} />
@@ -97,13 +63,12 @@ export async function VistaDinero({ espacio, sp }: { espacio: Espacio; sp: Recor
             <table className="w-full text-sm">
               <tbody>
                 {proyeccion.map((p) => {
-                  saldoProy += p.ingresos - p.gastos;
                   return (
                     <tr key={p.mes} className="border-t border-borde">
                       <td className="py-1.5">{p.mes}</td>
                       <td className="text-right"><Cifra c={p.ingresos} className="text-ingreso" /></td>
                       <td className="text-right"><Cifra c={-p.gastos} className="text-gasto" /></td>
-                      <td className="text-right font-semibold"><Cifra c={saldoProy} /></td>
+                      <td className="text-right font-semibold"><Cifra c={p.saldo} /></td>
                     </tr>
                   );
                 })}

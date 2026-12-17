@@ -1,0 +1,61 @@
+{
+  "expo": {
+    "name": "Buckme",
+    "slug": "buckme",
+    "scheme": "independencia",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#7E3BE0"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.ibagonspace.independencia",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.ibagonspace.independencia",
+      "adaptiveIcon": {
+        "backgroundColor": "#0f5132",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      [
+        "expo-router",
+        {
+          "asyncRoutes": {
+            "web": false,
+            "default": false
+          }
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-asset",
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "owner": "smendez94987s-team",
+    "updates": {
+      "url": "https://u.expo.dev/5e912470-78e3-4ad2-97f2-c9d673e3b1bb"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "5e912470-78e3-4ad2-97f2-c9d673e3b1bb"
+      }
+    },
+    "runtimeVersion": "exposdk:58.0.0"
+  }
+}

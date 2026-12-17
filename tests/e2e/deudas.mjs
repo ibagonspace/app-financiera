@@ -39,7 +39,7 @@ console.log((await p.locator("table").innerText()).replace(/\n+/g, " | "));
 await p.screenshot({ path: `${out}/deudas.png`, fullPage: true });
 await p.goto(`${B}/`);
 console.log((await p.locator("section").first().innerText()).replace(/\n+/g, " | "));
-console.log("proximos:", (await p.locator("text=Próximos pagos").locator("..").locator("..").innerText()).replace(/\n+/g, " | "));
+console.log("proximos:", (await p.locator("text=Pagos recurrentes").locator("..").locator("..").innerText()).replace(/\n+/g, " | "));
 await p.goto(`${B}/movimientos`);
 console.log("mov:", (await p.locator("main").innerText()).includes("Pago Tarjeta Visa"));
 const m = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "es-CO", storageState: await ctx.storageState() });

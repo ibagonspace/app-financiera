@@ -1,7 +1,6 @@
 import { contexto, fechaCorta, hoyISO } from "@/lib/datos";
-import { cuentas, metas } from "@/lib/consultas";
-import { progresoMeta } from "@/lib/finanzas";
-import { supabaseServidor } from "@/lib/supabase/server";
+import { cuentas, detalleMetas, metas } from "@/lib/consultas";
+import { formatear, progresoMeta } from "@/lib/finanzas";
 import { Aviso, Cifra, Progreso, Titulo, Vacio } from "@/components/ui";
 import { aportarMeta, archivarMeta, crearMeta } from "./acciones";
 
@@ -9,26 +8,19 @@ export default async function Metas({ searchParams }: PageProps<"/metas">) {
   const sp = await searchParams;
   const ctx = await contexto();
   const hoy = hoyISO();
-  const sb = await supabaseServidor();
   const [todas, mias, comunes] = await Promise.all([
     metas(ctx),
     cuentas(ctx, "personal"),
     ctx.hogar ? cuentas(ctx, "compartido") : Promise.resolve([]),
   ]);
-  const ids = todas.map((m) => m.id);
-  const [{ data: participantes }, { data: aportes }, { data: historial }] = await Promise.all([
-    ids.length ? sb.from("goal_members").select("goal_id, user_id, porcentaje").in("goal_id", ids) : Promise.resolve({ data: [] }),
-    ids.length ? sb.from("v_aportes_meta").select("goal_id, user_id, aportado").in("goal_id", ids) : Promise.resolve({ data: [] }),
-    ids.length
-      ? sb.from("transactions").select("id, fecha, monto, pagado_por, account_id, to_account_id")
-          .eq("tipo", "traspaso").in("to_account_id", todas.map((m) => m.account_id)).order("fecha", { ascending: false }).limit(50)
-      : Promise.resolve({ data: [] }),
-  ]);
+  const { participantes, aportes, historial } = await detalleMetas(todas);
   const nombre = new Map(ctx.miembros.map((m) => [m.user_id, m.nombre]));
   nombre.set(ctx.userId, ctx.nombre);
+  // En una meta compartida el fondo común va primero y queda elegido.
+  const comunesValidas = comunes.filter((c) => !["meta", "tarjeta"].includes(c.tipo) && !c.archivada);
   const origenes = (compartida: boolean) => [
+    ...(compartida ? comunesValidas.map((c) => ({ id: c.account_id, n: `${c.nombre} (${formatear(c.saldo)})` })) : []),
     ...mias.filter((c) => !["meta", "tarjeta"].includes(c.tipo) && !c.archivada).map((c) => ({ id: c.account_id, n: `${c.nombre} (mía)` })),
-    ...(compartida ? comunes.filter((c) => !["meta", "tarjeta"].includes(c.tipo) && !c.archivada).map((c) => ({ id: c.account_id, n: `${c.nombre} (compartida)` })) : []),
   ];
 
   return (
@@ -40,13 +32,13 @@ export default async function Metas({ searchParams }: PageProps<"/metas">) {
       {todas.length === 0 && <Vacio>Todavía no hay metas. Crea la primera abajo.</Vacio>}
       <div className="grid gap-4 lg:grid-cols-2">
         {todas.map((m) => {
-          const parts = (participantes ?? []).filter((p) => p.goal_id === m.id).map((p) => ({ user_id: p.user_id, porcentaje: Number(p.porcentaje) }));
+          const parts = participantes.filter((p) => p.goal_id === m.id).map((p) => ({ user_id: p.user_id, porcentaje: Number(p.porcentaje) }));
           const p = progresoMeta(m.monto_objetivo, m.acumulado, hoy, m.fecha_limite, parts);
-          const ap = (aportes ?? []).filter((a) => a.goal_id === m.id);
-          const hist = (historial ?? []).filter((h) => h.to_account_id === m.account_id).slice(0, 5);
+          const ap = aportes.filter((a) => a.goal_id === m.id);
+          const hist = historial.filter((h) => h.to_account_id === m.account_id).slice(0, 5);
           const compartida = !!m.household_id;
           return (
-            <article key={m.id} className="tarjeta space-y-3">
+            <article key={m.id} id={`meta-${m.id}`} className="tarjeta scroll-mt-4 space-y-3">
               <header className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-suave">
@@ -106,7 +98,7 @@ export default async function Metas({ searchParams }: PageProps<"/metas">) {
                 <input type="hidden" name="goal_id" value={m.id} />
                 <input type="hidden" name="fecha" value={hoy} />
                 <input name="monto" placeholder="Monto" inputMode="decimal" className="campo" required />
-                <select name="desde" className="campo" required defaultValue="">
+                <select name="desde" className="campo" required defaultValue={compartida ? (comunesValidas[0]?.account_id ?? "") : ""}>
                   <option value="" disabled>Desde / hacia</option>
                   {origenes(compartida).map((o) => <option key={o.id} value={o.id}>{o.n}</option>)}
                 </select>
